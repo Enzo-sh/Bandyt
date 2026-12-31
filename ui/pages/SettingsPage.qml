@@ -148,6 +148,7 @@ Rectangle {
         Check { key: "hardwareAcceleration"; restart: true; label: "Aceleración por hardware"; note: "Desactivala solo si ves fallas gráficas" }
         Option { label: "Modo gráfico"; note: "Automático usa el máximo si hay una placa dedicada"; enabled: Settings.hardwareAcceleration; opacity: enabled ? 1 : 0.4; DropDown { width: 170; options: [{ value: "auto", text: "Automático" }, { value: "performance", text: "Máximo rendimiento" }, { value: "compatible", text: "Compatible" }]; value: Settings.graphicsMode; onPicked: v => { Settings.graphicsMode = v; page.needsRestart = true } } }
         Heading { text: "Páginas" }
+        Option { readonly property string from: System.protectedVideo(); height: 70; label: "Netflix, Disney+ y similares"; note: from ? "Disponible: se usa el Widevine de " + from + ". Puede limitar la calidad" : "Falta Widevine. Instalá Google Chrome, o activá el contenido con DRM en Firefox, y volvé a abrir Bandyt" }
         Check { key: "smoothScrolling"; label: "Desplazamiento suave" }
         Option { label: "Caché en disco"; DropDown { width: 150; options: [{ value: 50, text: "50 MB" }, { value: 150, text: "150 MB" }, { value: 500, text: "500 MB" }, { value: 1000, text: "1 GB" }]; value: Settings.cacheLimitMb; onPicked: v => Settings.cacheLimitMb = v } }
         Item { width: 1; height: 16 }
@@ -157,12 +158,12 @@ Rectangle {
         id: safe
         property var passwords: null
         Heading { text: "Revisión"; topPadding: 0; height: 32 }
-        Option { label: "Motor web"; note: Updater.status; PushButton { visible: Updater.supported; text: "Actualizar"; enabled: !Updater.busy && !Updater.ready; onClicked: Updater.check() } }
+        Option { label: "Motor web"; note: Updater.status; PushButton { visible: Updater.supported; text: "Buscar"; enabled: !Updater.busy && !Updater.ready; onClicked: Updater.check() } }
         Option { label: "Lista de sitios peligrosos"; note: Engine.threats.status; PushButton { text: "Actualizar"; enabled: Settings.safeBrowsing; onClicked: Engine.threats.update() } }
         Option { label: "Contraseñas"
             note: !safe.passwords ? "Busca repetidas y débiles, sin que salgan de tu equipo" : safe.passwords.total === undefined ? Vault.error : safe.passwords.total === 0 ? "No hay contraseñas guardadas"
                 : safe.passwords.reused + safe.passwords.weak === 0 ? "Las " + safe.passwords.total + " están bien" : safe.passwords.reused + " repetidas y " + safe.passwords.weak + " débiles, de " + safe.passwords.total
-            PushButton { text: "Revisar"; onClicked: safe.passwords = Vault.review() } }
+            PushButton { text: "Revisar"; onClicked: Vault.unlock() || !Vault.master ? safe.passwords = Vault.review() : page.browser.dialogs.master(() => safe.passwords = Vault.review()) } }
         Heading { text: "Protección" }
         Check { key: "safeBrowsing"; label: "Avisar ante sitios peligrosos"; note: "Compara con listas de phishing y malware en tu equipo. No envía las direcciones que visitás" }
         Check { key: "httpsFirst"; label: "Usar siempre conexiones seguras"; note: "Entra por HTTPS y pide permiso antes de abrir un sitio que no lo admite" }
@@ -232,7 +233,11 @@ Rectangle {
                 Image { source: "image://icon/wordmark/" + Theme.text.toString().slice(-6); width: 130; height: 35; sourceSize: Qt.size(260, 70); fillMode: Image.PreserveAspectFit; horizontalAlignment: Image.AlignLeft }
                 Label { text: "Versión " + Qt.application.version; color: Theme.textSoft } } }
         Option { label: "Motor web"; note: "Chromium " + Engine.chromiumVersion + ", mediante Qt WebEngine " + Engine.engineVersion }
-        Check { visible: Updater.supported; height: visible ? 56 : 0; key: "autoUpdate"; label: "Actualizar el motor solo"; note: Updater.status }
+        Option { visible: Updater.supported; height: visible ? 62 : 0; label: "Bandyt"; note: Updater.appStatus
+            PushButton { visible: Updater.newVersion !== ""; primary: true; enabled: !Updater.busy || Updater.installed
+                text: Updater.installed ? "Reiniciar" : Updater.installing ? "Instalando…" : "Actualizar a " + Updater.newVersion
+                onClicked: Updater.installed ? Updater.restart() : Updater.install() } }
+        Check { visible: Updater.supported; height: visible ? 70 : 0; key: "autoUpdate"; label: "Buscar versiones nuevas"; note: "Una vez por día. El motor se actualiza solo; Bandyt, cuando vos lo pedís. " + Updater.status }
         Item { visible: Updater.supported; width: parent.width; height: visible ? 50 : 0
             PushButton { y: 8; text: Updater.busy ? "Buscando…" : "Buscar actualizaciones"; iconName: "reload"; enabled: !Updater.busy && !Updater.ready; onClicked: Updater.check() } }
         Option { visible: System.canSetDefault; height: visible ? 56 : 0; label: "Navegador predeterminado"; note: info.isDefault ? "Bandyt abre los enlaces de este equipo" : "Los enlaces de otros programas se abren con otro navegador"

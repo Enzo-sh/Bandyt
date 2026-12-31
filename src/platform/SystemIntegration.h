@@ -2,6 +2,7 @@
 #include <QObject>
 #include <QTimer>
 #include <QUrl>
+#include <QVariantMap>
 
 // Lo que depende del escritorio: portapapeles, archivos y navegador predeterminado.
 class SystemIntegration : public QObject
@@ -18,6 +19,14 @@ public:
     Q_INVOKABLE void trimSoon();
     Q_INVOKABLE bool openFile(const QString &path);
     Q_INVOKABLE void showInFolder(const QString &path);
+    // Impresoras de CUPS: [{value, text}], la predeterminada primero.
+    Q_INVOKABLE QVariantList printers() const;
+    // options: printer, copies, pages ("1-3,5"), duplex, gray. Borra el archivo al terminar.
+    Q_INVOKABLE bool print(const QString &path, const QVariantMap &options);
+    Q_INVOKABLE static bool validPages(const QString &pages);
+    Q_INVOKABLE static QString temporaryPdf();
+    // De dónde toma el motor Widevine para Netflix y similares, o vacío si no está.
+    Q_INVOKABLE static QString protectedVideo();
     Q_INVOKABLE bool isDefaultBrowser() const;
     Q_INVOKABLE bool makeDefaultBrowser();
     bool canSetDefault() const;

@@ -57,7 +57,7 @@ Panel {
     MenuLine { visible: menu.plain }
     MenuEntry { width: parent.width; visible: menu.plain; iconName: "star"; text: "Guardar en marcadores"; onChosen: menu.browser.toggleBookmark() }
     MenuEntry { width: parent.width; visible: menu.plain; iconName: "download"; text: "Guardar página"; onChosen: menu.act(WebEngineView.SavePage) }
-    MenuEntry { width: parent.width; visible: menu.plain; iconName: "print"; text: "Guardar como PDF"; onChosen: menu.browser.savePdf() }
+    MenuEntry { width: parent.width; visible: menu.plain; iconName: "print"; text: "Imprimir o guardar PDF"; onChosen: menu.browser.printPage() }
     MenuEntry { width: parent.width; visible: menu.plain; iconName: "file"; text: "Ver código fuente"; onChosen: menu.act(WebEngineView.ViewSource) }
     MenuLine {}
     MenuEntry { width: parent.width; iconName: "code"; text: "Inspeccionar"; onChosen: menu.browser.openDevTools(true) }

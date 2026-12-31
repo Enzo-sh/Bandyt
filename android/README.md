@@ -13,6 +13,7 @@ Pestañas (quedan 3 páginas vivas y el resto duerme), ventana privada en un pro
 ## Límites
 - **Acceso a Google:** Google bloquea el inicio de sesión en WebView. Menú, «Abrir en otro navegador».
 - **Sin Quickzap, extensiones, contraseñas propias ni sincronización.** Las contraseñas las completa el gestor del teléfono, si tiene autocompletado.
+- **Actualizaciones:** avisa una vez por día si hay una versión nueva; la descarga, y Android pide confirmarla.
 - No guarda archivos que un sitio genera en el momento (`blob:`).
 
 ## Compilar

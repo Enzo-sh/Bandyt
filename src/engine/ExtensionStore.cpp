@@ -2,19 +2,31 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QTimer>
 #include <QWebEngineExtensionManager>
 #include <QtEndian>
+#include <QVersionNumber>
 #include <private/qzipreader_p.h>
+#include <private/qzipwriter_p.h>
 
-ExtensionStore::ExtensionStore(QWebEngineExtensionManager *manager, const QString &workDir, QObject *parent)
-    : QAbstractListModel(parent), m_manager(manager), m_workDir(workDir)
+// Servicio de Chrome Web Store. La variable es para las pruebas.
+static QString store() { return qEnvironmentVariable("BANDYT_TIENDA", "https://clients2.google.com/service/update2/crx"); }
+static QJsonObject manifestOf(const QWebEngineExtensionInfo &e);
+
+ExtensionStore::ExtensionStore(QWebEngineExtensionManager *manager, const QString &workDir, const QString &stateFile, QObject *parent)
+    : QAbstractListModel(parent), m_manager(manager), m_workDir(workDir), m_stateFile(stateFile)
 {
+    QFile state(stateFile);
+    if (state.open(QIODevice::ReadOnly))
+        for (const auto &v : QJsonDocument::fromJson(state.readAll()).array())
+            m_off << v.toString();
     QDir().mkpath(workDir);
     connect(manager, &QWebEngineExtensionManager::installFinished, this, [this](const QWebEngineExtensionInfo &e) {
         QFile::remove(m_pending);
@@ -26,10 +38,48 @@ ExtensionStore::ExtensionStore(QWebEngineExtensionManager *manager, const QStrin
             QTimer::singleShot(0, this, [this, id = e.id()] { setEnabled(id, true); });
         emit message(e.error().isEmpty() ? "Se instaló " + e.name() : "No se pudo instalar: " + e.error());
     });
-    connect(manager, &QWebEngineExtensionManager::loadFinished, this, &ExtensionStore::refresh);
-    connect(manager, &QWebEngineExtensionManager::unloadFinished, this, &ExtensionStore::refresh);
+    connect(&m_timer, &QTimer::timeout, this, [this] {
+        m_timer.start(12 * 3600 * 1000);
+        checkUpdates();
+    });
+    connect(manager, &QWebEngineExtensionManager::loadFinished, this, [this](const QWebEngineExtensionInfo &e) {
+        refresh();
+        if (!m_folder.isEmpty())
+            finishUpdate(e.error());
+        else
+            QTimer::singleShot(0, this, &ExtensionStore::restoreEnabled);
+    });
+    connect(manager, &QWebEngineExtensionManager::unloadFinished, this, [this] {
+        refresh();
+        if (!m_folder.isEmpty())
+            QTimer::singleShot(0, this, &ExtensionStore::replaceFiles);
+    });
     connect(manager, &QWebEngineExtensionManager::uninstallFinished, this, &ExtensionStore::refresh);
     refresh();
+    QTimer::singleShot(0, this, &ExtensionStore::restoreEnabled);
+}
+
+// El motor las carga apagadas en cada inicio.
+void ExtensionStore::restoreEnabled()
+{
+    bool any = false;
+    for (const auto &e : std::as_const(m_items))
+        if (!e.isEnabled() && e.isLoaded() && !m_off.contains(e.id()) && m_pending.isEmpty()) {
+            m_manager->setExtensionEnabled(e, true);
+            any = true;
+        }
+    if (any)
+        refresh();
+}
+
+void ExtensionStore::remember(const QString &id, bool enabled)
+{
+    if (m_off.contains(id) != enabled)
+        return;
+    enabled ? void(m_off.removeAll(id)) : m_off.append(id);
+    QSaveFile f(m_stateFile);
+    if (f.open(QIODevice::WriteOnly) && f.write(QJsonDocument(QJsonArray::fromStringList(m_off)).toJson()) > 0)
+        f.commit();
 }
 
 void ExtensionStore::refresh()
@@ -58,27 +108,83 @@ void ExtensionStore::installFromStore(const QString &reference)
         return;
     }
     setBusy(true);
-    QNetworkRequest r(QUrl("https://clients2.google.com/service/update2/crx?response=redirect&prodversion=140.0.0.0"
-                           "&acceptformat=crx3&x=id%3D" + id + "%26uc"));
-    r.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    r.setTransferTimeout(60000);
-    auto *reply = m_net.get(r);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, id] {
-        reply->deleteLater();
-        const QByteArray body = reply->readAll();
-        if (reply->error() != QNetworkReply::NoError || body.isEmpty()) {
+    fetch(QUrl(store() + "?response=redirect&prodversion=140.0.0.0&acceptformat=crx3&x=id%3D" + id + "%26uc"), [this, id](const QByteArray &body) {
+        if (body.isEmpty()) {
             setBusy(false);
             emit message("No se pudo descargar la extensión. Puede que ya no esté publicada.");
             return;
         }
         QString error;
-        const QByteArray zip = unpackCrx(body, id, &error);
+        QByteArray key;
+        const QByteArray zip = unpackCrx(body, id, &error, &key);
         if (zip.isEmpty()) {
             setBusy(false);
             emit message(error);
             return;
         }
-        prepare(zip);
+        prepare(zip, key);
+    });
+}
+
+void ExtensionStore::fetch(const QUrl &url, std::function<void(const QByteArray &)> done)
+{
+    QNetworkRequest r(url);
+    r.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    r.setTransferTimeout(60000);
+    auto *reply = m_net.get(r);
+    connect(reply, &QNetworkReply::finished, this, [reply, done] {
+        reply->deleteLater();
+        done(reply->error() == QNetworkReply::NoError ? reply->readAll() : QByteArray());
+    });
+}
+
+void ExtensionStore::schedule(bool enabled)
+{
+    if (enabled)
+        m_timer.start(5 * 60 * 1000);
+    else
+        m_timer.stop();
+}
+
+void ExtensionStore::checkUpdates()
+{
+    if (m_busy || !m_queue.isEmpty())
+        return;
+    // Las de la tienda llevan la clave del autor, que fija su identificador.
+    for (const auto &e : std::as_const(m_items))
+        if (manifestOf(e).contains("key"))
+            m_queue << e.id();
+    nextUpdate();
+}
+
+void ExtensionStore::nextUpdate()
+{
+    if (m_queue.isEmpty() || m_busy)
+        return;
+    const QString id = m_queue.takeFirst();
+    const auto e = find(id);
+    const QString version = manifestOf(e)["version"].toString();
+    if (version.isEmpty())
+        return nextUpdate();
+    fetch(QUrl(store() + "?response=updatecheck&prodversion=140.0.0.0&acceptformat=crx3&x=id%3D" + id + "%26v%3D" + version + "%26uc"), [this, id, version](const QByteArray &xml) {
+        static const QRegularExpression tag("<updatecheck\\b[^>]*>"), address("\\bcodebase=[\"']([^\"']+)"), number("\\bversion=[\"']([\\d.]+)");
+        const QString found = tag.match(QString::fromUtf8(xml)).captured();
+        const QString next = number.match(found).captured(1);
+        const QUrl from(address.match(found).captured(1).replace("&amp;", "&"));
+        const bool safe = from.scheme() == "https" || qEnvironmentVariableIsSet("BANDYT_TIENDA");
+        if (m_busy || !safe || next.isEmpty() || QVersionNumber::fromString(next) <= QVersionNumber::fromString(version))
+            return nextUpdate();
+        setBusy(true);
+        fetch(from, [this, id](const QByteArray &body) {
+            QString error;
+            QByteArray key;
+            const QByteArray zip = unpackCrx(body, id, &error, &key);
+            if (zip.isEmpty()) {
+                setBusy(false);
+                return nextUpdate();
+            }
+            prepare(zip, key, id);
+        });
     });
 }
 
@@ -128,7 +234,7 @@ static QMultiMap<quint64, QByteArray> fields(const QByteArray &b)
     return out;
 }
 
-QByteArray ExtensionStore::unpackCrx(const QByteArray &d, const QString &expectedId, QString *error)
+QByteArray ExtensionStore::unpackCrx(const QByteArray &d, const QString &expectedId, QString *error, QByteArray *publicKey)
 {
     *error = "El archivo de la extensión está dañado.";
     if (d.size() < 12 || !d.startsWith("Cr24") || qFromLittleEndian<quint32>(d.constData() + 4) != 3)
@@ -142,7 +248,11 @@ QByteArray ExtensionStore::unpackCrx(const QByteArray &d, const QString &expecte
     bool match = false;
     for (const quint64 kind : {2, 3})
         for (const QByteArray &proof : header.values(kind))
-            match |= !crxId.isEmpty() && QCryptographicHash::hash(fields(proof).value(1), QCryptographicHash::Sha256).left(16) == crxId;
+            if (const QByteArray key = fields(proof).value(1); !crxId.isEmpty() && QCryptographicHash::hash(key, QCryptographicHash::Sha256).left(16) == crxId) {
+                match = true;
+                if (publicKey)
+                    *publicKey = key;
+            }
     QString id;
     for (const char c : crxId.toHex())
         id += QChar('a' + QString(QChar(c)).toInt(nullptr, 16));
@@ -183,7 +293,40 @@ QStringList ExtensionStore::describeAccess(const QJsonObject &m)
     return out;
 }
 
-void ExtensionStore::prepare(const QByteArray &zip)
+// Agrega al manifiesto la clave del autor: así la extensión conserva su identificador
+// de la tienda, y con él sus datos y sus actualizaciones.
+static bool addKey(const QString &path, const QByteArray &publicKey)
+{
+    const QString original = path + ".original";
+    QFile::remove(original);
+    if (!QFile::rename(path, original))
+        return false;
+    bool ok = false;
+    {
+        QZipReader in(original);
+        QZipWriter out(path);
+        for (const auto &e : in.fileInfoList()) {
+            if (!e.isFile)
+                continue;
+            QByteArray data = in.fileData(e.filePath);
+            if (e.filePath == "manifest.json") {
+                auto m = QJsonDocument::fromJson(data.startsWith("\xef\xbb\xbf") ? data.mid(3) : data).object();
+                if (m.isEmpty())
+                    break;
+                m["key"] = QString::fromLatin1(publicKey.toBase64());
+                data = QJsonDocument(m).toJson();
+                ok = true;
+            }
+            out.addFile(e.filePath, data);
+        }
+        out.close();
+        ok = ok && out.status() == QZipWriter::NoError;
+    }
+    QFile::remove(original);
+    return ok;
+}
+
+void ExtensionStore::prepare(const QByteArray &zip, const QByteArray &publicKey, const QString &updating)
 {
     m_pending = m_workDir + "/pendiente.zip";
     QFile f(m_pending);
@@ -193,6 +336,13 @@ void ExtensionStore::prepare(const QByteArray &zip)
         return;
     }
     f.close();
+    if (!publicKey.isEmpty() && !addKey(m_pending, publicKey)) {
+        QFile::remove(m_pending);
+        m_pending.clear();
+        setBusy(false);
+        emit message("El archivo de la extensión está dañado.");
+        return;
+    }
     QZipReader reader(m_pending);
     const QByteArray raw = reader.fileData("manifest.json");
     const QJsonObject manifest = QJsonDocument::fromJson(raw.startsWith("\xef\xbb\xbf") ? raw.mid(3) : raw).object();
@@ -224,6 +374,16 @@ void ExtensionStore::prepare(const QByteArray &zip)
                 break;
         }
     }
+    m_updating = updating;
+    if (!updating.isEmpty()) {
+        const auto old = find(updating);
+        m_keepDisabled = !old.isEnabled();
+        const QStringList before = describeAccess(manifestOf(old)), after = describeAccess(manifest);
+        if (std::all_of(after.begin(), after.end(), [&](const QString &a) { return before.contains(a); })) {
+            reader.close();
+            return confirmInstall(true);
+        }
+    }
     emit confirmationNeeded(name, describeAccess(manifest));
 }
 
@@ -232,12 +392,67 @@ void ExtensionStore::confirmInstall(bool accept)
     if (m_pending.isEmpty())
         return;
     if (accept) {
-        m_manager->installExtension(m_pending);
+        const auto old = m_updating.isEmpty() ? QWebEngineExtensionInfo() : find(m_updating);
+        if (old.id().isEmpty()) {
+            m_updating.clear();
+            m_manager->installExtension(m_pending);
+        } else {
+            // Se cambian los archivos en su misma carpeta: instalarla de nuevo dejaría las dos.
+            m_folder = old.path();
+            m_manager->unloadExtension(old);
+        }
         return;
     }
     QFile::remove(m_pending);
     m_pending.clear();
+    m_updating.clear();
+    m_keepDisabled = false;
     setBusy(false);
+    nextUpdate();
+}
+
+void ExtensionStore::replaceFiles()
+{
+    const QString fresh = m_folder + ".nueva", old = m_folder + ".vieja";
+    QDir(fresh).removeRecursively();
+    QDir(old).removeRecursively();
+    bool ok = QDir().mkpath(fresh);
+    {
+        QZipReader zip(m_pending);
+        for (const auto &e : zip.fileInfoList()) {
+            const QString clean = QDir::cleanPath(e.filePath);
+            if (!e.isFile || clean.startsWith("..") || QDir::isAbsolutePath(clean))
+                continue;
+            const QString to = fresh + "/" + clean;
+            QDir().mkpath(QFileInfo(to).path());
+            QFile f(to);
+            const QByteArray data = zip.fileData(e.filePath);
+            ok = ok && f.open(QIODevice::WriteOnly) && f.write(data) == data.size();
+        }
+    }
+    ok = ok && QFile::exists(fresh + "/manifest.json") && QDir().rename(m_folder, old);
+    if (ok && !QDir().rename(fresh, m_folder)) {
+        QDir().rename(old, m_folder);
+        ok = false;
+    }
+    QDir(fresh).removeRecursively();
+    QDir(old).removeRecursively();
+    m_manager->loadExtension(m_folder); // la nueva, o la anterior si algo falló
+}
+
+void ExtensionStore::finishUpdate(const QString &problem)
+{
+    const QString id = m_updating;
+    const bool enable = !m_keepDisabled;
+    QFile::remove(m_pending);
+    m_pending.clear();
+    m_updating.clear();
+    m_folder.clear();
+    m_keepDisabled = false;
+    setBusy(false);
+    QTimer::singleShot(0, this, [this, id, enable] { setEnabled(id, enable); });
+    emit message(problem.isEmpty() ? "Se actualizó " + find(id).name() : "No se pudo actualizar una extensión: " + problem);
+    QTimer::singleShot(500, this, &ExtensionStore::nextUpdate);
 }
 
 QWebEngineExtensionInfo ExtensionStore::find(const QString &id) const
@@ -254,13 +469,17 @@ void ExtensionStore::setEnabled(const QString &id, bool enabled)
     if (e.id().isEmpty())
         return;
     m_manager->setExtensionEnabled(e, enabled);
+    remember(id, enabled);
     refresh();
 }
 
 void ExtensionStore::remove(const QString &id)
 {
     if (const auto e = find(id); !e.id().isEmpty())
+    {
+        remember(id, true);
         m_manager->uninstallExtension(e);
+    }
 }
 
 static QJsonObject manifestOf(const QWebEngineExtensionInfo &e)

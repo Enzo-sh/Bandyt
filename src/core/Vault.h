@@ -11,13 +11,16 @@ class Vault : public QObject
     Q_OBJECT
     Q_PROPERTY(int revision READ revision NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    // Sin llavero en el sistema se usa una clave maestra: "create", "enter" o vacío si no hace falta.
+    Q_PROPERTY(QString master READ master NOTIFY errorChanged)
 public:
     using KeySource = std::function<QByteArray(QString *error)>;
-    Vault(Database *db, KeySource source, QObject *parent = nullptr);
+    Vault(Database *db, KeySource source, const QString &masterFile = {}, QObject *parent = nullptr);
     ~Vault() override;
 
     int revision() const { return m_revision; }
     QString error() const { return m_error; }
+    QString master() const { return m_master; }
     Database *db() const { return m_db; }
 
     // Pide la clave si todavía no está.
@@ -35,9 +38,16 @@ public:
     // {total, reused, weak}: se calcula en memoria y no se guarda.
     Q_INVOKABLE QVariantMap review();
     Q_INVOKABLE static QString generate();
+    // Crea la clave maestra o abre la bóveda con ella.
+    Q_INVOKABLE bool useMaster(const QString &password);
+    // Copia cifrada con una frase, para pasar contraseñas y marcadores a otro equipo.
+    Q_INVOKABLE bool exportBackup(const QUrl &file, const QString &phrase);
+    // {passwords, bookmarks: [{url, title, folder}]} o vacío si la frase o el archivo no sirven.
+    Q_INVOKABLE QVariantMap importBackup(const QUrl &file, const QString &phrase);
 
     static QByteArray seal(const QByteArray &key, const QByteArray &plain, const QByteArray &bound);
     static QByteArray open(const QByteArray &key, const QByteArray &sealed, const QByteArray &bound, bool *ok);
+    static QByteArray derive(const QString &password, const QByteArray &salt);
     static QList<QStringList> parseCsv(const QString &text);
 
 signals:
@@ -49,7 +59,7 @@ private:
     Database *m_db;
     KeySource m_source;
     QByteArray m_key;
-    QString m_error;
+    QString m_error, m_masterFile, m_master;
     int m_revision = 0;
 };
 

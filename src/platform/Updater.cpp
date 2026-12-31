@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
+#include <QRegularExpression>
 #include <QStandardPaths>
 
 static constexpr qint64 kDay = 24 * 3600;
@@ -27,15 +28,45 @@ Updater::Updater(QObject *parent) : QObject(parent)
             check();
     });
     connect(&m_process, &QProcess::stateChanged, this, &Updater::changed);
-    connect(&m_process, &QProcess::finished, this, [this](int code) {
-        const QString out = QString::fromUtf8(m_process.readAllStandardOutput());
-        m_error = code == 0 ? QString() : QString::fromUtf8(m_process.readAllStandardError()).trimmed().right(300);
+    connect(&m_process, &QProcess::finished, this, &Updater::finished);
+}
+
+void Updater::finished(int code)
+{
+    const QString out = QString::fromUtf8(m_process.readAllStandardOutput()).trimmed();
+    const QString error = code == 0 ? QString() : QString::fromUtf8(m_process.readAllStandardError()).trimmed().right(300);
+    const QString last = out.section('\n', -1);
+    switch (m_task) {
+    case Search:
+        m_appError = error;
+        if (last.startsWith("nueva ")) {
+            const QString found = last.mid(6);
+            if (found != m_new) {
+                m_new = found;
+                emit versionFound(found);
+            }
+        }
+        // Una cosa por vez: primero se mira si hay un Bandyt nuevo y después el motor.
+        if (!m_ready)
+            run(Engine);
+        break;
+    case Engine:
+        m_error = error;
         if (code == 0 && out.contains("actualizado")) {
             m_ready = true;
             emit updated();
         }
-        emit changed();
-    });
+        break;
+    case Install:
+        m_appError = error;
+        if (last.startsWith("instalada ")) {
+            m_installed = true;
+            emit versionInstalled(last.mid(10));
+        } else
+            emit installFailed(error.isEmpty() ? QString("Ya no hay una versión nueva.") : error);
+        break;
+    }
+    emit changed();
 }
 
 Updater::~Updater()
@@ -63,21 +94,68 @@ void Updater::schedule(bool enabled)
 
 void Updater::check()
 {
-    if (!supported() || busy() || m_ready)
-        return;
-    QStringList args{"-n", "19", "python3", m_base + "/motor.py", "actualizar"};
+    if (supported() && !busy() && !m_ready && !m_installed)
+        run(Search);
+}
+
+void Updater::install()
+{
+    if (supported() && !busy() && !m_new.isEmpty() && !m_installed)
+        run(Install);
+}
+
+void Updater::run(Task task)
+{
+    m_task = task;
+    static const char *const kActions[] = {"buscar", "actualizar", "programa"};
+    // Lo que pidió el usuario va con prioridad normal; lo demás no debe notarse.
+    QStringList args{"-n", task == Install ? "5" : "19", "python3", m_base + "/motor.py", kActions[task]};
+    if (task != Engine)
+        args << QCoreApplication::applicationVersion();
     // El motor no debe heredar las variables con que corre este proceso.
     auto env = QProcessEnvironment::systemEnvironment();
     env.remove("QTWEBENGINE_CHROMIUM_FLAGS");
+    env.remove("QTWEBENGINE_REMOTE_DEBUGGING");
     m_process.setProcessEnvironment(env);
     m_process.start("nice", args);
+}
+
+void Updater::restart()
+{
+    if (!supported())
+        return;
+    // Espera a que este proceso termine: solo puede haber un Bandyt por perfil.
+    QStringList args{"-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; shift; exec \"$@\"", "bandyt",
+                     QString::number(QCoreApplication::applicationPid()), m_base + "/bandyt"};
+    args << QCoreApplication::arguments().mid(1).filter(QRegularExpression("^--data-dir")); // mismo perfil
+    const auto all = QCoreApplication::arguments();
+    if (const auto i = all.indexOf("--data-dir"); i > 0 && i + 1 < all.size())
+        args << all[i + 1];
+    QProcess::startDetached("sh", args);
+    QCoreApplication::quit();
+}
+
+QString Updater::appStatus() const
+{
+    const QString mine = "Tenés la " + QCoreApplication::applicationVersion();
+    if (!supported())
+        return mine;
+    if (m_installed)
+        return "La " + m_new + " está lista. Se usa al reabrir Bandyt";
+    if (installing())
+        return "Instalando la " + m_new + "…";
+    if (!m_new.isEmpty())
+        return mine + ". Está disponible la " + m_new;
+    if (!m_appError.isEmpty())
+        return mine + ". No se pudo buscar: " + m_appError;
+    return mine;
 }
 
 QString Updater::status() const
 {
     if (!supported())
         return "En esta instalación no hay actualizaciones automáticas";
-    if (busy())
+    if (busy() && m_task != Install)
         return "Buscando actualizaciones…";
     if (m_ready)
         return "Hay un motor nuevo listo. Se usa al reabrir Bandyt";

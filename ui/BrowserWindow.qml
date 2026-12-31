@@ -142,6 +142,11 @@ Window {
     }
     function toggleMaximized() { visibility = visibility === Window.Maximized ? Window.Windowed : Window.Maximized }
     function bringToFront() { if (visibility === Window.Minimized) show(); raise(); requestActivate() }
+    function printPage() {
+        if (!web) return
+        const printers = System.printers()
+        printers.length ? dialogHost.printOn(printers) : savePdf()
+    }
     function savePdf() {
         if (!web) return
         const name = (content.title || "página").replace(/[\\/:*?"<>|\x00-\x1f]/g, " ").trim().slice(0, 80)
@@ -335,6 +340,9 @@ Window {
         target: Updater
         enabled: win === win.app.lastNormal()
         function onUpdated() { win.toast("Hay un motor nuevo listo. Se usa al reabrir Bandyt.") }
+        function onVersionFound(version) { win.toast("Hay una versión nueva de Bandyt: " + version, "Actualizar", () => { Updater.install(); win.toast("Instalando. Podés seguir navegando.") }) }
+        function onVersionInstalled(version) { win.toast("Bandyt " + version + " está listo", "Reiniciar", () => Updater.restart()) }
+        function onInstallFailed(reason) { win.toast("No se pudo actualizar. " + reason.slice(0, 160)) }
     }
     Connections {
         target: Engine.extensions

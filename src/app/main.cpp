@@ -112,7 +112,7 @@ int main(int argc, char *argv[])
     BookmarkModel::setStore(&bookmarks);
     SuggestionModel::setSources(&db, &urls);
 
-    Vault vault(&db, [dataDir](QString *error) { return KeyStore::masterKey(dataDir, error); });
+    Vault vault(&db, [dataDir](QString *error) { return KeyStore::masterKey(dataDir, error); }, dataDir + "/clave-maestra.json");
     VaultModel::setVault(&vault);
     auto assistant = std::make_unique<Assistant>(dataDir);
     AssistantChat::setAssistant(assistant.get());

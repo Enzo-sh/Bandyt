@@ -8,7 +8,10 @@ PageShell {
     id: page
     readonly property var store: Engine.extensions
     title: "Extensiones"
-    actions: PushButton { text: "Instalar desde un archivo"; iconName: "file"; enabled: !page.store.busy; onClicked: picker.open() }
+    actions: [
+        PushButton { text: "Buscar actualizaciones"; iconName: "reload"; visible: page.store.count > 0; enabled: !page.store.busy; onClicked: { page.store.checkUpdates(); page.browser.toast("Buscando versiones nuevas. Si hay alguna, se instala sola.") } },
+        PushButton { text: "Instalar desde un archivo"; iconName: "file"; enabled: !page.store.busy; onClicked: picker.open() }
+    ]
     Flickable {
         anchors.fill: parent
         contentHeight: column.implicitHeight + 40

@@ -35,8 +35,9 @@ Rectangle {
             PushButton { text: "Ahora no"; onClicked: prompt.dismiss() }
             PushButton { primary: true; text: prompt.login && prompt.login.kind === "changed" ? "Actualizar" : "Guardar"
                 onClicked: {
-                    const ok = Vault.save(prompt.login.origin, user.text.trim(), prompt.login.password)
-                    prompt.browser.toast(ok ? "Contraseña guardada" : Vault.error || "No se pudo guardar la contraseña")
+                    const site = prompt.login.origin, name = user.text.trim(), secret = prompt.login.password, browser = prompt.browser
+                    const save = () => browser.toast(Vault.save(site, name, secret) ? "Contraseña guardada" : Vault.error || "No se pudo guardar la contraseña")
+                    Vault.unlock() || !Vault.master ? save() : browser.dialogs.master(save)
                     prompt.dismiss()
                 } }
         }

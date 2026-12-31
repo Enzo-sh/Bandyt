@@ -26,7 +26,7 @@ Panel {
     }
     MenuEntry { width: parent.width; visible: Settings.assistant && Assistant.available; iconName: "zap"; text: "Quickzap"; shortcutText: "Alt+Q"; onChosen: menu.browser.toggleAssistant() }
     MenuEntry { width: parent.width; iconName: "search"; text: "Buscar en la página"; shortcutText: "Ctrl+F"; enabled: menu.hasPage; onChosen: menu.browser.openFind() }
-    MenuEntry { width: parent.width; iconName: "print"; text: "Guardar o imprimir en PDF"; shortcutText: "Ctrl+P"; enabled: menu.hasPage; onChosen: menu.browser.savePdf() }
+    MenuEntry { width: parent.width; iconName: "print"; text: "Imprimir"; shortcutText: "Ctrl+P"; enabled: menu.hasPage; onChosen: menu.browser.savePdf() }
     MenuEntry { width: parent.width; iconName: "code"; text: "Herramientas de desarrollo"; shortcutText: "F12"; enabled: menu.hasPage; onChosen: menu.browser.openDevTools() }
     MenuLine {}
     MenuEntry { width: parent.width; iconName: "bookmark"; text: "Marcadores"; shortcutText: "Ctrl+Mayús+O"; onChosen: menu.browser.openInternal("bandyt:marcadores") }

@@ -11,7 +11,7 @@
 static const QStringList kSources{
     "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-agh-online.txt",
     "https://malware-filter.gitlab.io/malware-filter/phishing-filter-agh.txt"};
-static constexpr qint64 kDay = 24 * 3600;
+static constexpr qint64 kMaxAge = 5 * 3600; // las listas se publican dos veces por día
 
 static quint64 digest(QByteArrayView host)
 {
@@ -24,8 +24,8 @@ static quint64 digest(QByteArrayView host)
 ThreatList::ThreatList(const QString &dataDir, QObject *parent) : QObject(parent), m_path(dataDir + "/amenazas.txt")
 {
     connect(&m_timer, &QTimer::timeout, this, [this] {
-        m_timer.start(3 * 3600 * 1000);
-        if (!m_updated.isValid() || m_updated.secsTo(QDateTime::currentDateTime()) > kDay)
+        m_timer.start(3600 * 1000);
+        if (!m_updated.isValid() || m_updated.secsTo(QDateTime::currentDateTime()) > kMaxAge)
             update();
     });
 }

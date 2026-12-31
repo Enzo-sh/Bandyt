@@ -40,7 +40,7 @@ Item {
     Key { sequences: ["Ctrl++", "Ctrl+=", "Ctrl+Shift+="]; onActivated: keys.browser.zoom(1) }
     Key { sequences: ["Ctrl+-"]; onActivated: keys.browser.zoom(-1) }
     Key { sequences: ["Ctrl+0"]; onActivated: keys.browser.zoom(0) }
-    Key { sequences: ["Ctrl+P"]; onActivated: keys.browser.savePdf() }
+    Key { sequences: ["Ctrl+P"]; onActivated: keys.browser.printPage() }
     Key { sequences: ["F11"]; onActivated: keys.browser.toggleFullscreen() }
     Key { sequences: ["F12", "Ctrl+Shift+I"]; onActivated: keys.browser.openDevTools() }
     Key { sequences: ["Ctrl+M"]; onActivated: keys.browser.muteTab(keys.tabs.currentId, !keys.tabs.get(keys.tabs.currentId, "muted")) }

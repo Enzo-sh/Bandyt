@@ -32,6 +32,7 @@ class Prefs(c: Context) {
         const val RESTORE = "restaurar"
         const val HISTORY = "historial"
         const val DARK = "paginasOscuras"
+        const val UPDATES = "versiones"
     }
 }
 

@@ -24,7 +24,9 @@ curl -LO https://github.com/Enzo-sh/Bandyt/releases/latest/download/Bandyt-linux
 tar xzf Bandyt-linux.tar.gz && bash Bandyt/scripts/instalar.sh
 ```
 
-No pide permisos de administrador. Si ya tenés Bandyt, cerralo antes: se conservan marcadores, historial y ajustes. Descarga unos 250 MB y ocupa cerca de 1 GB en `~/.local/share/bandyt-app`, más otro tanto mientras guarda el motor anterior.
+Desde la 1.5, Bandyt avisa cuando hay una versión nueva y la instala con un clic, en Ajustes, Acerca de Bandyt.
+
+No pide permisos de administrador. Si instalás a mano y ya tenés Bandyt, cerralo antes: se conservan marcadores, historial y ajustes. Descarga unos 250 MB y ocupa cerca de 1 GB en `~/.local/share/bandyt-app`, más otro tanto mientras guarda el motor anterior.
 
 Si al final avisa que el sistema restringe el aislamiento de procesos, ejecutá el comando que muestra. Autoriza solo a Bandyt.
 
@@ -67,14 +69,13 @@ Borrá `~/.local/share/bandyt-app`, `~/.local/bin/bandyt` y `~/.local/share/appl
 
 ## Limitaciones conocidas
 
-- **Acceso a Google:** Google decide qué navegadores acepta. Bandyt se identifica ahí con su motor real, que es lo que hoy admite, pero no se pudo probar con una cuenta y puede cambiar.
+- **Acceso a Google:** Google decide qué navegadores acepta. Bandyt se identifica ahí con su motor real, pero puede dejar de admitirlo.
 - **Quickzap no se entrena:** el modelo no cambia. Lo que aprende se guarda aparte y se le muestra cuando hace falta. Un modelo chico puede no reconocer una prueba válida.
-- **Netflix, Disney+ y similares:** exigen Widevine, que requiere licencia de Google.
-- **Extensiones:** solo Manifest V3, y el motor admite parte de las funciones de Chrome. No se actualizan solas.
-- **Contraseñas:** necesitan un llavero en el sistema (GNOME Keyring o KWallet). No se sincronizan con otros equipos.
-- **Actualizaciones:** el motor se actualiza solo. Las versiones nuevas de Bandyt todavía se instalan a mano, desde la página de descargas.
-- **Sitios peligrosos:** son listas públicas de una vez por día. Safe Browsing de Google, que usa Chrome, es más amplio y rápido.
-- **Impresión:** Ctrl+P guarda un PDF; para papel, imprimilo desde el visor del sistema.
+- **Netflix, Disney+ y similares:** Bandyt no puede incluir Widevine, pero el motor usa el de Google Chrome o Firefox si están instalados. No se probó con cada servicio, y la calidad puede quedar limitada.
+- **Extensiones:** solo Manifest V3, y el motor admite parte de las funciones de Chrome.
+- **Sincronización:** no es automática. En Contraseñas, «Llevar a otro equipo» guarda un archivo cifrado con contraseñas y marcadores.
+- **Sitios peligrosos:** son listas públicas que se revisan cada pocas horas. Safe Browsing de Google es más amplio y rápido, pero exige una clave suya.
+- **Impresión:** usa las impresoras configuradas en el sistema (CUPS). Si no hay ninguna, guarda un PDF.
 
 ## Documentación
 

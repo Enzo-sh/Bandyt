@@ -118,6 +118,9 @@ abstract class BrowserActivity : Activity() {
         else if (tabs.isEmpty()) open("")
         else show(index.coerceIn(0, tabs.size - 1))
         offerCrashReport()
+        if (!isPrivate) Updates.daily(this) { f ->
+            ask("Hay una versión nueva de Bandyt", "Podés pasar a la ${f.version}. Tus pestañas y marcadores se conservan.", "Actualizar", "Más tarde", look = look) { startActivity(Intent(this, UpdateActivity::class.java)) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -22,6 +22,16 @@ P = {
  '/buscar': '<title>Resultados</title><body style="font-family:sans-serif;margin:30px 60px;width:640px"><div id=r></div><script>const R=[["Cerro Azul, guía de ascenso","http://127.0.0.1:8123/cerro","Su cumbre está a 2345 metros sobre el nivel del mar. Se llega por el sendero norte."],["Los cerros más altos del valle","http://127.0.0.2:8123/cerro","El cerro Azul, con 2345 metros, es el más alto del valle y se puede subir todo el año."],["Cómo llegar al cerro","http://c.prueba:8123/dos","Desde el pueblo hay 12 kilómetros de camino de ripio en buen estado hasta la base del cerro."]];setTimeout(()=>{r.innerHTML=R.map(x=>`<article style="margin:26px 0"><h2 style="margin:0;font-size:19px"><a href="${x[1]}">${x[0]}</a></h2><p>${x[2]}</p></article>`).join("")},900)</script>',
  '/pesada': '<title>Pesada</title><script>window.a=[];for(let i=0;i<60;i++){const b=new Uint8Array(1<<20);b.fill(i);a.push(b)};let n=0;setInterval(()=>{n++;const t=performance.now();while(performance.now()-t<20);},50)</script><h1>Pesada</h1>',
 }
+def crx(version, permisos):
+    import hashlib, io, struct, zipfile
+    b = io.BytesIO(); z = zipfile.ZipFile(b, 'w')
+    z.writestr('manifest.json', json.dumps({'manifest_version': 3, 'name': 'Contadora', 'version': version, 'permissions': permisos,
+        'content_scripts': [{'matches': ['http://localhost/*'], 'js': ['a.js']}]}))
+    z.writestr('a.js', f'document.title += " ext{version}"'); z.close()
+    clave = b'clave publica de prueba'; campo = lambda n, d: bytes([n << 3 & 127 | 2]) + bytes([len(d)]) + d
+    firmado = bytes([0x82, 0xf1, 0x04, 18]) + campo(1, hashlib.sha256(clave).digest()[:16]) # campo 10000
+    cab = campo(2, campo(1, clave)) + firmado
+    return b'Cr24' + struct.pack('<II', 3, len(cab)) + cab + b.getvalue()
 class H(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
     def log_message(self, *a): pass
@@ -31,6 +41,10 @@ class H(http.server.BaseHTTPRequestHandler):
         self.rfile.read(int(self.headers.get('Content-Length', 0))); self.do_GET()
     def do_GET(self):
         p = self.path.split('?')[0]
+        if p == '/tienda': # Chrome Web Store de mentira: publica la 1.0 y tiene la 2.0
+            if 'updatecheck' not in self.path: return self.texto(crx('1.0', []))
+            return self.texto(b'<gupdate><app><updatecheck codebase="http://localhost:8123/nueva.crx" version="2.0" status="ok"/></app></gupdate>')
+        if p == '/nueva.crx': return self.texto(crx('2.0', []))
         if p == '/w/api.php': # Wikipedia de mentira
             t = 'Cerro Azul'
             return self.texto(json.dumps({'query': {'search': [{'title': t}], 'pages': [{'title': t, 'extract': 'El cerro Azul es una montaña. Su cumbre está a 2345 metros sobre el nivel del mar.'}]}}).encode())

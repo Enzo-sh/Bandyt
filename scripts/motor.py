@@ -3,17 +3,20 @@
 
   motor.py instalar    instala o repara el motor y el ejecutable
   motor.py actualizar  busca un motor más nuevo; si pasa las pruebas, lo activa
-  motor.py volver      vuelve al motor anterior
+  motor.py buscar X    dice si hay una versión de Bandyt posterior a X
+  motor.py programa X  descarga e instala esa versión
+  motor.py volver      vuelve al motor y al programa anteriores
 
 De dónde sale cada parte:
   - Qt WebEngine: los paquetes de Ubuntu, que incluyen H.264 y AAC. Se verifica la
     firma del repositorio y la suma de cada archivo.
   - Qt y el resto de las bibliotecas: conda-forge, en la misma versión de Qt con la
     que se compiló ese motor.
+  - Bandyt: las versiones publicadas en GitHub, firmadas con una clave que no está ahí.
 En sistemas con glibc anterior a 2.38 se usa el motor de conda-forge, sin H.264.
 Solo usa la biblioteca estándar de Python, curl, gpgv y dpkg-deb.
 """
-import fcntl, hashlib, json, lzma, os, platform, re, shutil, struct, subprocess, sys, tempfile, time
+import fcntl, hashlib, json, lzma, os, platform, re, shutil, struct, subprocess, sys, tarfile, tempfile, time
 
 BASE = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'bandyt-app')
 MOTORES = os.path.join(BASE, 'motores')
@@ -26,6 +29,17 @@ SERIES = ['devel']
 PAQUETES = ['libqt6webenginecore6', 'libqt6webenginecore6-bin', 'libqt6webengine6-data', 'libqt6webenginequick6',
             'qml6-module-qtwebengine', 'qml6-module-qtwebengine-controlsdelegates', 'libqt6positioning6']
 RESPALDO = ['qt6-main=6.12.1', 'qt6-webengine=6.140.1']
+
+DESCARGAS = os.environ.get('BANDYT_DESCARGAS', 'https://github.com/Enzo-sh/Bandyt/releases')
+# Parte pública de la clave que firma cada versión (RSA de 3072 bits, exponente 65537).
+CLAVE = int('dad4440ff88e293ad30564e5f0b122ba7a7237b891fae04a3c4a6e1c8552833d71adcaa6f29b21647a3e935165d3ed86'
+            '935978f433f757ba1a6d9d62722e54635be4b715cfecb80199df0a09e65f92cf482c48b0a6960b99668e630444b878e5'
+            '790f64fcc2d96bfcfdddaf0568e300320d0c46247fbeeeaba4dc858c3fb8ad7c12d05026235a3378fc760dee5440a721'
+            '0bbe1d9e4cbd16d59e6818a0463610b3be4416d292c9c8139e9f1762f45289d8593fa07687e76b31803133beb5c05704'
+            '3077a2a8a600ea668028bd9d3f23a51f9a22c9ca513cb5400b834ac881a755c0325270f29e1904f0aa5f619aa4f543c4'
+            '1f477573e1eb776f21514827763f27071c98e3daf4fdc86cbe4be80fda6146b4f7c827e5c61ae66db1f75347dfe2b2a6'
+            'a982799a7573c51e98003ab428c1cd44387ea6f733e2b2df9460f387c4d1ef27daef1db3f7682f16f4e6545c87da0145'
+            '699277e5f147e75d963b44f9e1406f7e3d3ee60cf909c8c34474082653588dca5935f30688396340392298d376331307', 16)
 
 
 class Falla(Exception):
@@ -328,6 +342,94 @@ def puede_ubuntu():
     return None if os.path.exists(LLAVES) else 'falta el paquete ubuntu-keyring'
 
 
+# ---------- Bandyt ----------
+def firma_valida(datos, firma):
+    """RSA PKCS#1 v1.5 con SHA-256, comparando el bloque completo."""
+    largo = (CLAVE.bit_length() + 7) // 8
+    if len(firma) != largo:
+        return False
+    prefijo = bytes.fromhex('3031300d060960864801650304020105000420')
+    resumen = prefijo + hashlib.sha256(datos).digest()
+    esperado = b'\0\1' + b'\xff' * (largo - len(resumen) - 3) + b'\0' + resumen
+    return pow(int.from_bytes(firma, 'big'), 65537, CLAVE).to_bytes(largo, 'big') == esperado
+
+
+def numero(version):
+    if not re.fullmatch(r'\d{1,4}(\.\d{1,4}){1,3}', version):
+        raise Falla('número de versión no válido')
+    return tuple(int(n) for n in version.split('.'))
+
+
+def publicada(tmp):
+    """Datos de la última versión publicada, con la firma comprobada."""
+    ficha, firma = os.path.join(tmp, 'version.json'), os.path.join(tmp, 'version.json.sig')
+    bajar(f'{DESCARGAS}/latest/download/version.json', ficha)
+    bajar(f'{DESCARGAS}/latest/download/version.json.sig', firma)
+    datos = open(ficha, 'rb').read()
+    if not firma_valida(datos, open(firma, 'rb').read()):
+        raise Falla('la versión publicada no tiene una firma válida')
+    todo = json.loads(datos)
+    if not re.fullmatch(r'v[\w.-]{1,40}', todo['etiqueta']) or not re.fullmatch(r'[\w.-]{1,80}', todo['linux']['archivo']):
+        raise Falla('la ficha de la versión no es válida')
+    return todo
+
+
+def buscar(actual):
+    with tempfile.TemporaryDirectory(prefix='bandyt-') as tmp:
+        linux = publicada(tmp)['linux']
+        decir('nueva ' + linux['version'] if numero(linux['version']) > numero(actual) else 'sin-cambios')
+
+
+def programa(actual):
+    with tempfile.TemporaryDirectory(prefix='bandyt-') as tmp:
+        todo = publicada(tmp)
+        linux = todo['linux']
+        if numero(linux['version']) <= numero(actual):
+            decir('sin-cambios')
+            return
+        paquete = os.path.join(tmp, 'bandyt.tar.gz')
+        bajar(f'{DESCARGAS}/download/{todo["etiqueta"]}/{linux["archivo"]}', paquete)
+        if suma_de(paquete, 'sha256') != linux['sha256']:
+            raise Falla('la descarga no coincide con la versión publicada')
+        with tarfile.open(paquete) as t:
+            for m in t.getmembers():
+                if m.name.split('/')[0] != 'Bandyt' or '..' in m.name.split('/') or not (m.isfile() or m.isdir()):
+                    raise Falla('el paquete tiene archivos inesperados')
+            t.extractall(tmp)
+        nuevo = os.path.join(tmp, 'Bandyt')
+        usado = os.path.realpath(ACTUAL)
+        destino = os.path.join(MOTORES, re.sub(r'-p[\d.]+$', '', os.path.basename(usado)) + '-p' + linux['version'])
+        shutil.rmtree(destino, ignore_errors=True)
+        try:
+            # Copia por enlaces: no ocupa lugar y Bandyt puede seguir abierto con la anterior.
+            shutil.copytree(usado, destino, symlinks=True, copy_function=os.link)
+            for f in ('bin/bandyt', 'ficha.json'):
+                if os.path.lexists(os.path.join(destino, f)):
+                    os.unlink(os.path.join(destino, f))  # se reemplaza, no se escribe sobre el compartido
+            shutil.copyfile(os.path.join(nuevo, 'bin/bandyt'), os.path.join(destino, 'bin/bandyt'))
+            os.chmod(os.path.join(destino, 'bin/bandyt'), 0o755)
+            bien, detalle = probar(destino)
+            if not bien:
+                raise Falla('la versión nueva no pasó la prueba: ' + detalle)
+            ia = os.path.join(BASE, 'quickzap')
+            shutil.rmtree(ia + '.nuevo', ignore_errors=True)
+            shutil.copytree(os.path.join(nuevo, 'extras/quickzap'), ia + '.nuevo')
+        except BaseException:
+            shutil.rmtree(destino, ignore_errors=True)
+            raise
+        estado = leer()
+        activar(destino, {c: estado[c] for c in ('version', 'qt', 'origen', 'h264') if c in estado}, fallido=estado.get('fallido'))
+        shutil.rmtree(ia + '.viejo', ignore_errors=True)
+        if os.path.exists(ia):
+            os.rename(ia, ia + '.viejo')
+        os.rename(ia + '.nuevo', ia)
+        shutil.rmtree(ia + '.viejo', ignore_errors=True)
+        for f in ('entorno.sh', 'motor.py'):
+            shutil.copyfile(os.path.join(nuevo, 'scripts', f), os.path.join(BASE, f + '.nuevo'))
+            os.replace(os.path.join(BASE, f + '.nuevo'), os.path.join(BASE, f))
+        decir('instalada ' + linux['version'])
+
+
 def instalar(ejecutable):
     motivo = puede_ubuntu()
     with tempfile.TemporaryDirectory(prefix='bandyt-') as tmp:
@@ -387,7 +489,11 @@ if __name__ == '__main__':
             accion = sys.argv[1] if len(sys.argv) > 1 else ''
             if accion == 'instalar': instalar(sys.argv[2])
             elif accion == 'actualizar': actualizar()
+            elif accion == 'buscar': buscar(sys.argv[2])
+            elif accion == 'programa': programa(sys.argv[2])
             elif accion == 'volver': volver()
             else: sys.exit(__doc__)
         except Falla as e:
             sys.exit(f'Error: {e}')
+        except (OSError, ValueError, KeyError, TypeError, tarfile.TarError) as e:
+            sys.exit(f'Error inesperado: {e}')

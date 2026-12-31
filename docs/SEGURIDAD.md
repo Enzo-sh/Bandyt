@@ -18,7 +18,8 @@ El texto de páginas, apuntes y memorias ajenas se le pasa al modelo marcado com
 
 ## Contraseñas
 
-- Cifradas con AES-256-GCM. La clave la guarda el llavero del sistema, no Bandyt.
+- Cifradas con AES-256-GCM. La clave la guarda el llavero del sistema, no Bandyt. Si no hay llavero, la protege una clave maestra que elegís (scrypt, 64 MB); si la olvidás, no se pueden recuperar.
+- La copia para otro equipo va cifrada igual, con una frase propia.
 - Cada una está atada a su sitio y usuario: copiada a otro, no se abre.
 - El guion que completa los formularios corre en un mundo aislado que la página no puede leer. Solo actúa en el documento principal y en el sitio exacto.
 - Se completan solas únicamente en HTTPS y si hay un solo usuario guardado. En ventanas privadas, nunca.
@@ -32,3 +33,7 @@ Qt WebEngine se toma de la rama en desarrollo de Ubuntu, que incluye los códecs
 Ese motor pide una glibc más nueva por unas pocas funciones matemáticas (`sinh`, `acosf` y similares). El instalador cambia esa exigencia por la versión que tu sistema ya tiene. Si apareciera cualquier otra función, lo rechaza.
 
 Una actualización se arma aparte, carga una página de prueba y recién entonces reemplaza a la anterior, que queda guardada.
+
+## Actualizaciones de Bandyt
+
+Cada versión lleva una ficha (`version.json`) firmada con RSA de 3072 bits. La clave privada no está en GitHub: quien entrara a la cuenta no podría hacer pasar una versión falsa. Se comprueban la firma, la suma del archivo y que la versión sea posterior; después se arma aparte, se prueba, y recién entonces reemplaza a la anterior, que queda guardada. En Android lo garantiza el sistema, que solo acepta la misma firma que la app instalada.

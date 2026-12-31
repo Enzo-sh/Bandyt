@@ -3,6 +3,7 @@ firma/
 firma-bandyt/
 *.keystore
 *.jks
+*.pem
 clave.txt
 # Compilación y datos
 obra/

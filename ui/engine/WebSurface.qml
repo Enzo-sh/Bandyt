@@ -56,7 +56,7 @@ WebEngineView {
     }
     function fillLogin(login) {
         const secret = Vault.password(login.id)
-        if (secret === "") return browser.toast(Vault.error || "No se pudo leer la contraseña")
+        if (secret === "") return Vault.master ? browser.dialogs.master(() => fillLogin(login)) : browser.toast(Vault.error || "No se pudo leer la contraseña")
         const args = JSON.stringify([Urls.origin(url), login.username, secret])
         runJavaScript("globalThis.__bandytFill && globalThis.__bandytFill(..." + args + ")", WebEngineScript.ApplicationWorld)
     }
@@ -310,10 +310,25 @@ WebEngineView {
         browser.dialogs.authenticate(request)
     }
     onDesktopMediaRequested: request => browser.dialogs.pickScreen(request)
-    onPrintRequested: browser.savePdf()
-    onPdfPrintingFinished: (path, ok) => ok
+    onPrintRequested: browser.printPage()
+    property var printing: null // { path, options } de lo que va a la impresora
+    function sendToPrinter(options) {
+        const path = System.temporaryPdf()
+        if (!path) return browser.toast("No se pudo preparar la impresión")
+        printing = { path: path, options: options }
+        printToPdf(path)
+    }
+    onPdfPrintingFinished: (path, ok) => {
+        if (printing && path === printing.path) {
+            const job = printing
+            printing = null
+            return browser.toast(ok && System.print(job.path, job.options) ? "Enviado a la impresora" : "No se pudo imprimir. Revisá la impresora en los ajustes del sistema")
+        }
+        finishedPdf(path, ok)
+    }
+    function finishedPdf(path, ok) { ok
         ? browser.toast("Página guardada como PDF", "Abrir", () => System.openFile(path))
-        : browser.toast("No se pudo guardar el PDF")
+        : browser.toast("No se pudo guardar el PDF") }
     onFindTextFinished: result => { matches = result.numberOfMatches; activeMatch = result.activeMatch }
     onPermissionRequested: permission => {
         const type = Permissions.typeFor(permission.permissionType)

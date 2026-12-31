@@ -36,6 +36,7 @@ scripts/       Instalación y armado del motor
 - **Una sola instancia por perfil.** Abrir un enlace desde otro programa se lo pasa a la ventana existente.
 - **Ventanas privadas** con un perfil en memoria que se destruye al cerrar la última. No heredan permisos guardados.
 - **Permisos.** Se pregunta siempre, y las decisiones se ven y se cambian en Ajustes. Por defecto nada queda concedido.
+- **Extensiones.** El motor las instala siempre en una carpeta nueva y las carga apagadas en cada inicio. Bandyt les pone la clave del autor, que fija su identificador, las actualiza en su misma carpeta y recuerda cuáles apagaste.
 - **Placa de video.** Con una dedicada se dibuja en la placa y se usa más memoria de video. Si Bandyt se cae en los primeros 15 segundos, la vez siguiente abre en modo compatible.
 - **Sandbox obligatorio.** Bandyt nunca lo desactiva. Si el sistema lo impide, el instalador explica cómo autorizarlo.
 - **Identificación.** Se quita `QtWebEngine` del agente de usuario, porque muchos sitios rechazan navegadores que no reconocen. La excepción son `accounts.google.com` y `accounts.youtube.com`: comparan esa identificación con otras señales y rechazan a quien dice ser Chrome sin serlo, así que ahí va la real, por red y en JavaScript. Tras una redirección el motor no deja cambiarla, y por eso Bandyt vuelve a entrar directo.
@@ -53,4 +54,4 @@ cmake --build obra
 ctest --test-dir obra
 ```
 
-Pruebas de interfaz (X11, con `xdotool`): `tests/e2e/prueba.py`, `tests/e2e/funciones.py`, `tests/e2e/memoria.py`, `tests/e2e/buscador.py` y `tests/e2e/estabilidad.py`; el sitio de prueba es `tests/e2e/sitio.py`.
+Pruebas de interfaz (X11, con `xdotool`): `tests/e2e/prueba.py`, `tests/e2e/funciones.py`, `tests/e2e/memoria.py`, `tests/e2e/buscador.py`, `tests/e2e/novedades.py` y `tests/e2e/estabilidad.py`; el sitio de prueba es `tests/e2e/sitio.py`.

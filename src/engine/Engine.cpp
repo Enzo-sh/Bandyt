@@ -69,9 +69,9 @@ Engine::Engine(const Parts &parts, const QString &dataDir, const QString &cacheD
     m_threats = new ThreatList(dataDir, this);
     m_filter->setThreats(m_threats);
     setup(m_profile, false);
-    m_extensions = new ExtensionStore(m_profile->extensionManager(), cacheDir, this);
+    m_extensions = new ExtensionStore(m_profile->extensionManager(), cacheDir, dataDir + "/extensiones-apagadas.json", this);
     m_p.permissions->setProfile(m_profile);
-    for (const char *key : {"safeBrowsing", "secureDns", "blockTrackers", "filterExceptions", "cacheLimitMb"})
+    for (const char *key : {"autoUpdate", "safeBrowsing", "secureDns", "blockTrackers", "filterExceptions", "cacheLimitMb"})
         applySetting(key);
     connect(m_p.settings, &Settings::changed, this, &Engine::applySetting);
 }
@@ -114,7 +114,9 @@ void Engine::setup(QQuickWebEngineProfile *p, bool isPrivate)
 
 void Engine::applySetting(const QString &key)
 {
-    if (key == "safeBrowsing")
+    if (key == "autoUpdate")
+        m_extensions->schedule(m_p.settings->get(key).toBool());
+    else if (key == "safeBrowsing")
         m_threats->setEnabled(m_p.settings->get(key).toBool());
     else if (key == "secureDns") {
         static const QMap<QString, QString> servers{{"cloudflare", "https://cloudflare-dns.com/dns-query"},

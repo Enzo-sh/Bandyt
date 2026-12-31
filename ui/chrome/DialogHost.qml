@@ -45,6 +45,57 @@ Item {
         Field { id: answer; visible: js.kind === "prompt"; width: parent.width; onAccepted: js.accept() }
     }
 
+    // ---- clave maestra, cuando el sistema no tiene llavero ----
+    function master(then) {
+        push({ show: () => { vault.creating = Vault.master === "create"; vault.then = then; vault.problem = ""; first.text = ""; second.text = ""; vault.open(); first.forceActiveFocus() } })
+    }
+    Card {
+        id: vault
+        property bool creating: false
+        property string problem
+        property var then: null
+        title: creating ? "Creá una clave maestra" : "Clave maestra"
+        message: creating ? "Tu sistema no tiene un llavero. Con esta clave Bandyt cifra tus contraseñas. Si la olvidás, no se pueden recuperar." : "Escribila para usar tus contraseñas. Se pide una vez por sesión."
+        acceptText: creating ? "Crear" : "Abrir"
+        acceptEnabled: first.text !== "" && (!creating || (first.text.length >= 8 && first.text === second.text))
+        onAccepted: {
+            const run = then, ok = Vault.useMaster(first.text)
+            first.text = ""; second.text = ""
+            if (ok) { host.done(); if (run) run() }
+            else { problem = Vault.error; Qt.callLater(() => { vault.open(); first.forceActiveFocus() }) }
+        }
+        onRejected: host.done()
+        Field { id: first; width: parent.width; placeholderText: vault.creating ? "Al menos 8 caracteres" : "Clave maestra"; echoMode: TextInput.Password; onAccepted: vault.creating ? second.forceActiveFocus() : vault.accept() }
+        Field { id: second; visible: vault.creating; width: parent.width; placeholderText: "Repetila"; echoMode: TextInput.Password; invalid: text !== "" && text !== first.text; onAccepted: vault.accept() }
+        Label { visible: text !== ""; text: vault.problem; color: Theme.danger; font.pixelSize: Theme.fontS }
+    }
+
+    // ---- imprimir ----
+    function printOn(printers) {
+        const surface = browser.web
+        push({ show: () => { paper.surface = surface; paper.printers = printers; paper.printer = printers[0].value; pages.text = ""; paper.open() } })
+    }
+    Card {
+        id: paper
+        property var surface
+        property var printers: []
+        property string printer
+        property int copies: 1
+        title: "Imprimir"
+        acceptText: "Imprimir"
+        acceptEnabled: System.validPages(pages.text)
+        onAccepted: { if (surface) surface.sendToPrinter({ printer: printer, copies: copies, pages: pages.text, duplex: duplex.checked, gray: gray.checked }); copies = 1; host.done() }
+        onRejected: { copies = 1; host.done() }
+        DropDown { width: parent.width; options: paper.printers; value: paper.printer; onPicked: v => paper.printer = v }
+        Row { spacing: 10; width: parent.width
+            Field { id: pages; width: parent.width - 170; placeholderText: "Todas las páginas, o 1-3, 5"; invalid: !System.validPages(text); onAccepted: paper.accept() }
+            IconButton { iconName: "minimize"; hint: "Menos copias"; enabled: paper.copies > 1; onClicked: paper.copies-- }
+            Label { width: 58; height: 34; horizontalAlignment: Text.AlignHCenter; text: paper.copies === 1 ? "1 copia" : paper.copies + " copias" }
+            IconButton { iconName: "plus"; hint: "Más copias"; enabled: paper.copies < 99; onClicked: paper.copies++ } }
+        Row { spacing: 9; Toggle { id: duplex; text: "Doble faz" } Label { height: 24; text: "Doble faz" } Item { width: 12; height: 1 } Toggle { id: gray; text: "Blanco y negro" } Label { height: 24; text: "Blanco y negro" } }
+        PushButton { text: "Guardar como PDF"; iconName: "download"; onClicked: { paper.close(); Qt.callLater(host.browser.savePdf) } }
+    }
+
     // ---- usuario y contraseña del servidor ----
     function authenticate(request) {
         push({ show: () => { auth.request = request; user.text = ""; password.text = ""; auth.open(); user.forceActiveFocus() } })

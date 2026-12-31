@@ -4,6 +4,7 @@
 #include "ExtensionStore.h"
 #include "Graphics.h"
 #include "ThreatList.h"
+#include "SystemIntegration.h"
 #include "Vault.h"
 #include <QJsonArray>
 #include <QJsonObject>
@@ -380,6 +381,65 @@ private slots:
         const QString html = AssistantChat::render("Mide 5 [1] y 6 [2].", sources);
         QVERIFY(html.contains("href=\"https://a.test/x\""));
         QVERIFY(!html.contains("javascript"));
+    }
+
+    void masterPasswordWithoutKeyring()
+    {
+        Database db(path("maestra.db"));
+        const auto none = [](QString *e) { *e = "sin llavero"; return QByteArray(); };
+        {
+            Vault v(&db, none, path("maestra.json"));
+            QVERIFY(!v.unlock());
+            QCOMPARE(v.master(), "create");
+            QVERIFY(!v.useMaster("corta"));
+            QVERIFY(v.useMaster("una clave larga"));
+            QVERIFY(v.save("https://a.test", "ana", "secreta"));
+        }
+        Vault v(&db, none, path("maestra.json"));
+        QVERIFY(!v.unlock());
+        QCOMPARE(v.master(), "enter");
+        QVERIFY(!v.useMaster("otra clave larga"));
+        QVERIFY(v.useMaster("una clave larga"));
+        QCOMPARE(v.password(v.loginsFor("https://a.test").first().toMap()["id"].toLongLong()), "secreta");
+        QFile f(path("maestra.json"));
+        QVERIFY(f.open(QIODevice::ReadOnly) && !f.readAll().contains("larga"));
+    }
+
+    void masterIsNotOfferedOverKeyringPasswords()
+    {
+        Database db(path("llavero.db"));
+        const QByteArray key(32, 'k');
+        { Vault v(&db, [&](QString *) { return key; }, path("no.json")); QVERIFY(v.save("https://a.test", "ana", "x")); }
+        Vault v(&db, [](QString *e) { *e = "bloqueado"; return QByteArray(); }, path("no.json"));
+        QVERIFY(!v.unlock());
+        QCOMPARE(v.master(), "");
+        QCOMPARE(v.compare("https://a.test", "ana", "y"), "same");
+    }
+
+    void encryptedBackupTravels()
+    {
+        Database a(path("a.db")), b(path("b.db"));
+        Vault from(&a, [](QString *) { return QByteArray(32, 'a'); }), to(&b, [](QString *) { return QByteArray(32, 'b'); });
+        QVERIFY(from.save("https://a.test", "ana", "secreta"));
+        a.query("INSERT INTO bookmarks(url,title,created) VALUES('https://b.test/','Be',1)");
+        const QUrl file = QUrl::fromLocalFile(path("copia.bandyt"));
+        QVERIFY(!from.exportBackup(file, "corta"));
+        QVERIFY(from.exportBackup(file, "frase bien larga"));
+        QVERIFY(to.importBackup(file, "frase equivocada").isEmpty());
+        const auto r = to.importBackup(file, "frase bien larga");
+        QCOMPARE(r["passwords"].toInt(), 1);
+        QCOMPARE(r["bookmarks"].toList().first().toMap()["title"].toString(), "Be");
+        QCOMPARE(to.password(to.loginsFor("https://a.test").first().toMap()["id"].toLongLong()), "secreta");
+        QFile f(file.toLocalFile());
+        QVERIFY(f.open(QIODevice::ReadOnly) && !f.readAll().contains("secreta"));
+    }
+
+    void printRanges()
+    {
+        for (const char *good : {"", "1", "1-3, 5", "2,4-9"})
+            QVERIFY2(SystemIntegration::validPages(good), good);
+        for (const char *bad : {"a", "1-", "-o x", "1;2", "1 2"})
+            QVERIFY2(!SystemIntegration::validPages(bad), bad);
     }
 
     void googleGetsTheRealAgent()

@@ -135,7 +135,9 @@ class SettingsActivity : Activity() {
 
         section("Acerca de")
         val engine = WebView.getCurrentWebViewPackage()
-        option("Bandyt ${App.version(this)}", "Motor: ${engine?.versionName ?: "no encontrado"}. Es Chromium y se actualiza solo desde Play Store") {
+        option("Bandyt ${App.version(this)}", "Buscar una versión nueva") { startActivity(Intent(this, UpdateActivity::class.java)) }
+        check(Prefs.UPDATES, "Avisar cuando haya una versión nueva", "Consulta GitHub una vez por día")
+        option("Motor web", "Versión ${engine?.versionName ?: "no encontrado"}. Es Chromium y se actualiza solo desde Play Store") {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + (engine?.packageName ?: "com.google.android.webview")))) } catch (e: Exception) { toast("No se encontró Play Store") }
         }
         val scroll = ScrollView(this).apply { addView(list, ViewGroup.LayoutParams(FILL, WRAP)); setBackgroundColor(look.page) }
