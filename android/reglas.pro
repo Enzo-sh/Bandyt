@@ -1,0 +1,8 @@
+-dontobfuscate
+-dontwarn kotlin.**
+-dontwarn org.jetbrains.annotations.**
+-dontwarn org.intellij.**
+-dontwarn java.lang.invoke.**
+-dontnote
+-keep class app.bandyt.movil.** { *; }
+-dontoptimize

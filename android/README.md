@@ -1,0 +1,26 @@
+# Bandyt para Android
+
+Navegador liviano para Android 8 o posterior. El motor es Android System WebView (Chromium): lo trae el teléfono y se actualiza solo desde Play Store, por eso la app pesa unos cientos de KB.
+
+**En desarrollo.** Si se cierra sola, al volver a abrirla ofrece copiar el detalle del error.
+
+## Instalar
+Descargá [Bandyt-android.apk](https://github.com/Enzo-sh/Bandyt/releases/latest/download/Bandyt-android.apk) en el teléfono, abrilo y permití instalar desde esa aplicación.
+
+## Qué tiene
+Pestañas (quedan 3 páginas vivas y el resto duerme), ventana privada en un proceso aparte, bloqueo de rastreadores, HTTPS primero, marcadores, historial, sugerencias, descargas con aviso para archivos riesgosos, búsqueda por voz con el reconocedor del teléfono, miniaturas de pestañas, buscar en la página, versión de escritorio, imprimir a PDF, permisos por sitio, tema claro y oscuro.
+
+## Límites
+- **Acceso a Google:** Google bloquea el inicio de sesión en WebView. Menú, «Abrir en otro navegador».
+- **Sin Quickzap, extensiones, contraseñas propias ni sincronización.** Las contraseñas las completa el gestor del teléfono, si tiene autocompletado.
+- No guarda archivos que un sitio genera en el momento (`blob:`).
+
+## Compilar
+`KOTLINC=… ANDROID_JAR=… bash compilar.sh`. No necesita Android Studio. Usa `firma/bandyt.keystore`; si no está, crea una nueva.
+
+**Guardá la carpeta `firma` y no la publiques.** Android solo acepta una actualización firmada con la misma clave.
+
+## Decisiones
+- **WebView y no GeckoView:** GeckoView suma decenas de MB y su propio consumo. A cambio, permitiría extensiones y probablemente el acceso a Google.
+- **Sin bibliotecas externas:** solo Kotlin y Android.
+- **Ventana privada:** `setDataDirectorySuffix` le da su propia carpeta de datos, que se borra al abrir y al cerrar. Necesita Android 9.

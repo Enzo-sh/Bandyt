@@ -1,0 +1,284 @@
+#include "Vault.h"
+#include "UrlTools.h"
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QFile>
+#include <QHash>
+#include <QSet>
+#include <QRandomGenerator>
+#include <memory>
+#include <openssl/crypto.h>
+#include <openssl/evp.h>
+
+Vault *VaultModel::s_vault = nullptr;
+static constexpr int kNonce = 12, kTag = 16;
+using Cipher = std::unique_ptr<EVP_CIPHER_CTX, decltype(&EVP_CIPHER_CTX_free)>;
+static const unsigned char *u(const QByteArray &b) { return reinterpret_cast<const unsigned char *>(b.constData()); }
+static unsigned char *u(char *p) { return reinterpret_cast<unsigned char *>(p); }
+
+Vault::Vault(Database *db, KeySource source, QObject *parent) : QObject(parent), m_db(db), m_source(std::move(source)) {}
+
+Vault::~Vault()
+{
+    if (!m_key.isEmpty())
+        OPENSSL_cleanse(m_key.data(), size_t(m_key.size()));
+}
+
+// Formato: número único (12) + cifrado + sello (16). "bound" ata el dato a su sitio
+// y usuario: una fila copiada a otro origen no se puede abrir.
+QByteArray Vault::seal(const QByteArray &key, const QByteArray &plain, const QByteArray &bound)
+{
+    QByteArray out(kNonce + plain.size() + kTag, Qt::Uninitialized);
+    QRandomGenerator::system()->generate(reinterpret_cast<quint32 *>(out.data()), reinterpret_cast<quint32 *>(out.data() + kNonce));
+    Cipher c(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
+    int n = 0;
+    const bool ok = EVP_EncryptInit_ex(c.get(), EVP_aes_256_gcm(), nullptr, u(key), u(out))
+        && EVP_EncryptUpdate(c.get(), nullptr, &n, u(bound), int(bound.size()))
+        && EVP_EncryptUpdate(c.get(), u(out.data() + kNonce), &n, u(plain), int(plain.size()))
+        && EVP_EncryptFinal_ex(c.get(), u(out.data() + kNonce + n), &n)
+        && EVP_CIPHER_CTX_ctrl(c.get(), EVP_CTRL_GCM_GET_TAG, kTag, out.data() + out.size() - kTag);
+    return ok ? out : QByteArray();
+}
+
+QByteArray Vault::open(const QByteArray &key, const QByteArray &sealed, const QByteArray &bound, bool *ok)
+{
+    *ok = false;
+    if (sealed.size() < kNonce + kTag || key.size() != 32)
+        return {};
+    QByteArray out(sealed.size() - kNonce - kTag, Qt::Uninitialized);
+    QByteArray tag = sealed.right(kTag);
+    Cipher c(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
+    int n = 0;
+    unsigned char rest[16];
+    *ok = EVP_DecryptInit_ex(c.get(), EVP_aes_256_gcm(), nullptr, u(key), u(sealed))
+        && EVP_DecryptUpdate(c.get(), nullptr, &n, u(bound), int(bound.size()))
+        && EVP_DecryptUpdate(c.get(), u(out.data()), &n, u(sealed) + kNonce, int(out.size()))
+        && EVP_CIPHER_CTX_ctrl(c.get(), EVP_CTRL_GCM_SET_TAG, kTag, tag.data())
+        && EVP_DecryptFinal_ex(c.get(), rest, &n) > 0;
+    return *ok ? out : QByteArray();
+}
+
+static QByteArray binding(const QString &origin, const QString &user) { return (origin + '\n' + user).toUtf8(); }
+
+bool Vault::unlock()
+{
+    if (!m_key.isEmpty())
+        return true;
+    QString error;
+    m_key = m_source(&error);
+    if (m_key.size() != 32)
+        m_key.clear();
+    if (error != m_error) {
+        m_error = error;
+        emit errorChanged();
+    }
+    return !m_key.isEmpty();
+}
+
+QVariantList Vault::loginsFor(const QString &origin) const
+{
+    QVariantList out;
+    auto q = m_db->query("SELECT id,username FROM logins WHERE origin=? ORDER BY changed DESC", {origin});
+    while (q.next())
+        out << QVariantMap{{"id", q.value(0)}, {"username", q.value(1)}};
+    return out;
+}
+
+QString Vault::password(qint64 id)
+{
+    if (!unlock())
+        return {};
+    auto q = m_db->query("SELECT origin,username,secret FROM logins WHERE id=?", {id});
+    if (!q.next())
+        return {};
+    bool ok = false;
+    return QString::fromUtf8(open(m_key, q.value(2).toByteArray(), binding(q.value(0).toString(), q.value(1).toString()), &ok));
+}
+
+QString Vault::compare(const QString &origin, const QString &user, const QString &pass)
+{
+    auto never = m_db->query("SELECT 1 FROM login_never WHERE origin=?", {origin});
+    if (never.next())
+        return "never";
+    auto q = m_db->query("SELECT id FROM logins WHERE origin=? AND username=?", {origin, user});
+    if (!q.next())
+        return "new";
+    return password(q.value(0).toLongLong()) == pass ? "same" : "changed";
+}
+
+bool Vault::save(const QString &origin, const QString &user, const QString &pass)
+{
+    if (origin.isEmpty() || pass.isEmpty() || !unlock())
+        return false;
+    const QByteArray sealed = seal(m_key, pass.toUtf8(), binding(origin, user));
+    if (sealed.isEmpty())
+        return false;
+    m_db->query("INSERT INTO logins(origin,username,secret,changed) VALUES(?,?,?,?) ON CONFLICT(origin,username)"
+                " DO UPDATE SET secret=excluded.secret, changed=excluded.changed",
+                {origin, user.isNull() ? QString("") : user, sealed, QDateTime::currentMSecsSinceEpoch()});
+    touch();
+    return true;
+}
+
+void Vault::remove(qint64 id)
+{
+    m_db->query("DELETE FROM logins WHERE id=?", {id});
+    touch();
+}
+
+void Vault::neverFor(const QString &origin)
+{
+    m_db->query("INSERT OR IGNORE INTO login_never(origin) VALUES(?)", {origin});
+    touch();
+}
+
+void Vault::allowAgain(const QString &origin)
+{
+    m_db->query("DELETE FROM login_never WHERE origin=?", {origin});
+    touch();
+}
+
+QStringList Vault::neverList() const
+{
+    QStringList out;
+    auto q = m_db->query("SELECT origin FROM login_never ORDER BY origin");
+    while (q.next())
+        out << q.value(0).toString();
+    return out;
+}
+
+QList<QStringList> Vault::parseCsv(const QString &text)
+{
+    QList<QStringList> rows;
+    QStringList row;
+    QString cell;
+    bool quoted = false;
+    const auto endRow = [&] {
+        row << cell;
+        cell.clear();
+        if (row.size() > 1 || !row.first().isEmpty())
+            rows << row;
+        row.clear();
+    };
+    for (qsizetype i = 0; i < text.size(); ++i) {
+        const QChar c = text[i];
+        if (quoted) {
+            if (c == '"' && i + 1 < text.size() && text[i + 1] == '"') { cell += '"'; ++i; }
+            else if (c == '"') quoted = false;
+            else cell += c;
+        } else if (c == '"') quoted = true;
+        else if (c == ',') { row << cell; cell.clear(); }
+        else if (c == '\n') endRow();
+        else if (c != '\r') cell += c;
+    }
+    if (!cell.isEmpty() || !row.isEmpty())
+        endRow();
+    return rows;
+}
+
+int Vault::importCsv(const QUrl &file)
+{
+    // Formato que exportan Chrome, Brave, Edge y Firefox: encabezado con url, username y password.
+    QFile f(file.toLocalFile());
+    if (!f.open(QIODevice::ReadOnly) || f.size() > 32 * 1024 * 1024 || !unlock())
+        return -1;
+    QString text = QString::fromUtf8(f.readAll());
+    if (text.startsWith(QChar(0xfeff)))
+        text.remove(0, 1);
+    const auto rows = parseCsv(text);
+    if (rows.isEmpty())
+        return -1;
+    const qsizetype url = rows[0].indexOf("url"), user = rows[0].indexOf("username"), pass = rows[0].indexOf("password");
+    if (url < 0 || user < 0 || pass < 0)
+        return -1;
+    int added = 0;
+    m_db->transaction();
+    for (qsizetype i = 1; i < rows.size(); ++i) {
+        const QUrl address(rows[i].value(url));
+        if ((address.scheme() == "https" || address.scheme() == "http") && !address.host().isEmpty()
+            && save(UrlTools::origin(address), rows[i].value(user), rows[i].value(pass)))
+            ++added;
+    }
+    m_db->commit();
+    return added;
+}
+
+QVariantMap Vault::review()
+{
+    int total = 0, weak = 0, reused = 0;
+    if (!unlock())
+        return {};
+    QHash<QByteArray, int> seen;
+    auto q = m_db->query("SELECT origin,username,secret FROM logins");
+    while (q.next()) {
+        bool ok = false;
+        const QByteArray p = open(m_key, q.value(2).toByteArray(), binding(q.value(0).toString(), q.value(1).toString()), &ok);
+        if (!ok)
+            continue;
+        ++total;
+        const QSet<char> distinct(p.begin(), p.end());
+        weak += p.size() < 10 || distinct.size() < 6;
+        ++seen[QCryptographicHash::hash(p, QCryptographicHash::Sha256)];
+    }
+    for (const int n : std::as_const(seen))
+        reused += n > 1 ? n : 0;
+    return {{"total", total}, {"weak", weak}, {"reused", reused}};
+}
+
+QString Vault::generate()
+{
+    // 20 símbolos sin caracteres confundibles, con al menos uno de cada clase.
+    static const QStringList sets{"ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnopqrstuvwxyz", "23456789", "-_.!*+"};
+    const QString all = sets.join(QString());
+    auto *rng = QRandomGenerator::system();
+    QString out;
+    for (const QString &s : sets)
+        out += s[rng->bounded(int(s.size()))];
+    while (out.size() < 20)
+        out += all[rng->bounded(int(all.size()))];
+    for (int i = int(out.size()) - 1; i > 0; --i)
+        std::swap(out[i], out[rng->bounded(i + 1)]);
+    return out;
+}
+
+VaultModel::VaultModel(QObject *parent) : QAbstractListModel(parent)
+{
+    connect(s_vault, &Vault::changed, this, &VaultModel::reload);
+    reload();
+}
+
+void VaultModel::reload()
+{
+    QString sql = "SELECT l.id,l.origin,l.username,coalesce((SELECT icon FROM urls WHERE icon<>'' AND url LIKE l.origin||'/%' LIMIT 1),'') FROM logins l";
+    QVariantList args;
+    if (!m_query.trimmed().isEmpty()) {
+        sql += " WHERE l.origin LIKE ? ESCAPE '\\' OR l.username LIKE ? ESCAPE '\\'";
+        args << UrlTools::likePattern(m_query.trimmed()) << UrlTools::likePattern(m_query.trimmed());
+    }
+    beginResetModel();
+    m_rows.clear();
+    auto q = s_vault->db()->query(sql + " ORDER BY replace(replace(l.origin,'https://',''),'www.',''), l.username", args);
+    while (q.next())
+        m_rows << Row{q.value(0).toLongLong(), q.value(1).toString(), q.value(2).toString(), q.value(3).toString()};
+    endResetModel();
+    emit countChanged();
+}
+
+QVariant VaultModel::data(const QModelIndex &index, int role) const
+{
+    if (!index.isValid() || index.row() >= count())
+        return {};
+    const Row &r = m_rows[index.row()];
+    switch (role) {
+    case Id: return r.id;
+    case Origin: return r.origin;
+    case Username: return r.username;
+    case Icon: return r.icon;
+    }
+    return {};
+}
+
+QHash<int, QByteArray> VaultModel::roleNames() const
+{
+    return {{Id, "loginId"}, {Origin, "origin"}, {Username, "username"}, {Icon, "iconSource"}};
+}

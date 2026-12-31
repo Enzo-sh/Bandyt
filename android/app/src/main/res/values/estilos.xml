@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="marco">#DDE3EF</color>
+    <color name="icono_fondo">#0B0D16</color>
+    <style name="Bandyt" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/marco</item>
+        <item name="android:colorAccent">#1F7AFF</item>
+        <item name="android:colorPrimary">#1F7AFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@color/marco</item>
+        <item name="android:navigationBarColor">#0B0D16</item>
+    </style>
+</resources>

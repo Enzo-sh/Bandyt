@@ -1,0 +1,74 @@
+import QtQuick
+import Bandyt.Core
+import Bandyt.Ui
+
+// Raíz de la aplicación: crea y sigue las ventanas.
+QtObject {
+    id: app
+    property string launchMode: "tab"
+    property list<string> launchUrls: []
+    property var windows: []
+    property bool quitting: false
+
+    readonly property Component windowComponent: Component { BrowserWindow {} }
+
+    function openWindow(options) {
+        const w = windowComponent.createObject(null, Object.assign({ app: app }, options))
+        windows.push(w)
+        return w
+    }
+    function openPrivate(urls) {
+        const w = openWindow({ isPrivate: true })
+        if (urls && urls.length) urls.forEach(u => w.openTab(Urls.resolve(u)))
+        else w.openTab("bandyt:inicio")
+        w.show()
+        return w
+    }
+    function openNormal(urls) {
+        const w = openWindow({})
+        if (urls && urls.length) urls.forEach(u => w.openTab(Urls.resolve(u)))
+        else w.openTab("bandyt:inicio")
+        w.show()
+        return w
+    }
+    function openSettings(from) { from.openInternal("bandyt:ajustes") }
+    function forget(w) { windows = windows.filter(x => x !== w) }
+    function quit() {
+        quitting = true
+        Session.finish()
+        windows.slice().forEach(w => w.close())
+        Qt.quit()
+    }
+    function lastNormal() {
+        const normal = windows.filter(w => !w.isPrivate)
+        return normal.find(w => w.active) || normal[normal.length - 1] || null
+    }
+
+    // Otra instancia pidió abrir algo.
+    function handleLaunch(mode, urls) {
+        if (mode === "private") return openPrivate(urls)
+        const w = lastNormal()
+        if (mode === "window" || !w) return openNormal(urls)
+        if (urls.length) urls.forEach(u => w.openTab(Urls.resolve(u)))
+        w.bringToFront()
+    }
+
+    function start() {
+        if (launchMode === "private") return openPrivate(launchUrls)
+        let opened = 0
+        if (Settings.startup === "restore") {
+            for (let i = 0; i < Session.savedWindows; ++i) {
+                const w = openWindow({ geometryOffset: i * 28 })
+                if (Session.restore(i, w.tabs) > 0) { w.show(); ++opened }
+                else { forget(w); w.discard() }
+            }
+        }
+        if (!opened) {
+            const custom = Settings.startup === "custom" ? Urls.asAddress(Settings.startupPage).toString() : ""
+            if (launchUrls.length) return openNormal(launchUrls)
+            return openNormal(custom ? [custom] : [])
+        }
+        if (launchUrls.length) handleLaunch("tab", launchUrls)
+    }
+    Component.onCompleted: start()
+}

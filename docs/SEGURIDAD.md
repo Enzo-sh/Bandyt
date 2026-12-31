@@ -1,0 +1,34 @@
+# Seguridad
+
+La base es la de Chromium: cada página corre en un proceso aislado, sin acceso al equipo. Sobre eso, Bandyt agrega:
+
+| Protección | Cómo funciona | Por defecto |
+|---|---|---|
+| Aislamiento por sitio | Un proceso por sitio, también en contenido incrustado | Sí |
+| Conexiones seguras | Entra por HTTPS y pide permiso si el sitio no lo admite. No se aplica a la red local | Sí |
+| Sitios peligrosos | URLhaus, OpenPhish y PhishTank, reunidas por el proyecto malware-filter. Se consultan en el equipo: no se envía ninguna dirección | Sí |
+| Descargas riesgosas | Los programas quedan con otra extensión hasta que los confirmes | Sí |
+| Direcciones que imitan a otras | Si mezclan alfabetos se muestran en su forma técnica (`xn--`) | Siempre |
+| DNS cifrado | Quad9, Cloudflare o Google | No: cambia quién ve tus consultas |
+| Permisos | Se pregunta siempre; se revisan en Ajustes | Sí |
+
+## Quickzap
+
+El texto de páginas, apuntes y memorias ajenas se le pasa al modelo marcado como material de consulta. Eso reduce el riesgo de que una página le dé órdenes, no lo elimina; Quickzap no puede actuar en el navegador ni en tu equipo. Una corrección sin verificar nunca se usa, y las ventanas privadas no guardan nada.
+
+## Contraseñas
+
+- Cifradas con AES-256-GCM. La clave la guarda el llavero del sistema, no Bandyt.
+- Cada una está atada a su sitio y usuario: copiada a otro, no se abre.
+- El guion que completa los formularios corre en un mundo aislado que la página no puede leer. Solo actúa en el documento principal y en el sitio exacto.
+- Se completan solas únicamente en HTTPS y si hay un solo usuario guardado. En ventanas privadas, nunca.
+- Al copiar una, se borra del portapapeles a los 30 segundos.
+- Quien use tu sesión del sistema abierta puede verlas, igual que en Chrome sin contraseña maestra.
+
+## De dónde sale el motor
+
+Qt WebEngine se toma de la rama en desarrollo de Ubuntu, que incluye los códecs. `scripts/motor.py` valida la firma del repositorio y la suma de cada paquete.
+
+Ese motor pide una glibc más nueva por unas pocas funciones matemáticas (`sinh`, `acosf` y similares). El instalador cambia esa exigencia por la versión que tu sistema ya tiene. Si apareciera cualquier otra función, lo rechaza.
+
+Una actualización se arma aparte, carga una página de prueba y recién entonces reemplaza a la anterior, que queda guardada.

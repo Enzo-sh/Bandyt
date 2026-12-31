@@ -1,0 +1,85 @@
+<p align="center"><img src="docs/imagenes/inicio.png" alt="Página de inicio de Bandyt" width="820"></p>
+
+# Bandyt
+
+Navegador web liviano para Linux y Android, con una IA local que aprende de lo que le corregís. **Navega más, con menos.**
+
+- **Liviano:** duerme las pestañas que no usás y la interfaz no abre procesos propios.
+- **Privado:** bloquea rastreadores, usa HTTPS primero y no envía estadísticas.
+- **Con Quickzap:** responde sobre tus búsquedas y sobre la página abierta, con un modelo que corre en tu equipo.
+
+> **En desarrollo.** Puede tener errores. Quickzap puede cometer varios: verificá lo importante.
+
+## Descargar
+
+| Sistema | Archivo |
+|---|---|
+| Linux (x64) | [Bandyt-linux.tar.gz](https://github.com/Enzo-sh/Bandyt/releases/latest/download/Bandyt-linux.tar.gz) |
+| Android 8 o posterior | [Bandyt-android.apk](https://github.com/Enzo-sh/Bandyt/releases/latest/download/Bandyt-android.apk), con su propio [README](android/README.md) |
+
+## Instalar o actualizar en Linux
+
+```bash
+curl -LO https://github.com/Enzo-sh/Bandyt/releases/latest/download/Bandyt-linux.tar.gz
+tar xzf Bandyt-linux.tar.gz && bash Bandyt/scripts/instalar.sh
+```
+
+No pide permisos de administrador. Si ya tenés Bandyt, cerralo antes: se conservan marcadores, historial y ajustes. Descarga unos 250 MB y ocupa cerca de 1 GB en `~/.local/share/bandyt-app`, más otro tanto mientras guarda el motor anterior.
+
+Si al final avisa que el sistema restringe el aislamiento de procesos, ejecutá el comando que muestra. Autoriza solo a Bandyt.
+
+Para compilar desde el código: `bash scripts/instalar.sh --compilar`.
+
+H.264 y AAC necesitan glibc 2.38 o posterior (Ubuntu 24.04, Pop!_OS 24.04, Debian 13, Fedora 39) y las herramientas de Debian/Ubuntu. En otros casos se instala solo el motor sin esos códecs y el instalador lo avisa.
+
+## Instalar en Windows
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1
+```
+
+Compila en tu equipo y necesita Visual Studio 2022 Build Tools. **No se probó en un Windows real.** Ahí no hay H.264 ni actualizaciones automáticas.
+
+## Quickzap
+
+La IA local viene en `extras/quickzap`. Se usa desde la barra de direcciones, con Alt+Q o seleccionando texto. Necesita Python 3.9 y [Ollama](https://ollama.com) con un modelo; si falta, el panel ofrece descargar el que mejor se adapta a tu equipo.
+
+- Se enciende al usarla y se apaga tras 10 minutos sin uso. El modelo ocupa memoria mientras está cargado, y eso lo maneja Ollama.
+- Al preguntar por una página se usan como mucho 6.000 caracteres de su texto.
+- **Responde sobre los resultados.** Al buscar, una ventanita muestra la respuesta con sus fuentes. Primero mira la memoria corroborada; si no alcanza, el modelo lee los resultados que ya están en pantalla. Se cambia en Ajustes, Búsqueda. Funciona con DuckDuckGo, Google, Brave, Bing, Startpage y un buscador propio; no aparece en ventanas privadas.
+- **Aprende en el chat.** Si se equivoca, escribile la respuesta correcta, por ejemplo «no, mide 2345 metros», o «acordate de que…». Busca pruebas y te avisa debajo del mensaje si lo aprendió, si está en duda o si no encontró nada. Solo usa lo verificado, o lo que confirmes vos.
+- **Investiga sola.** Ante una pregunta de datos, busca en la web con tu buscador y lee solo sitios confiables: organismos públicos, universidades, enciclopedias, agencias de noticias y documentación oficial. Podés sumar otros en `bandyt:memoria`. Lo que puede cambiar, como precios o cargos, lo busca cada vez y no lo guarda.
+- **Reconoce preguntas parecidas.** Al verificar una corrección escribe otras formas de preguntar lo mismo, que podés quitar o ampliar. Si cambia un nombre propio o un número, la trata como otra pregunta.
+- En `bandyt:memoria` ves cada corrección con sus pruebas, sumás apuntes (.txt o .md) y elegís el modelo.
+- La memoria es de tu equipo. Para pasarla a otra persona, «Compartir» genera un archivo; lo que se importa entra como pendiente.
+- Investigar y corroborar envía esas palabras a tu buscador y a Wikipedia. Se apaga con «Buscar en fuentes confiables». En ventanas privadas no busca ni aprende.
+- En una ventana privada, la conversación se borra al cerrarla.
+
+## Volver al motor anterior
+
+```bash
+python3 ~/.local/share/bandyt-app/motor.py volver
+```
+
+## Desinstalar
+
+Borrá `~/.local/share/bandyt-app`, `~/.local/bin/bandyt` y `~/.local/share/applications/bandyt.desktop`. Tus datos están aparte, en `~/.local/share/bandyt`.
+
+## Limitaciones conocidas
+
+- **Acceso a Google:** Google decide qué navegadores acepta. Bandyt se identifica ahí con su motor real, que es lo que hoy admite, pero no se pudo probar con una cuenta y puede cambiar.
+- **Quickzap no se entrena:** el modelo no cambia. Lo que aprende se guarda aparte y se le muestra cuando hace falta. Un modelo chico puede no reconocer una prueba válida.
+- **Netflix, Disney+ y similares:** exigen Widevine, que requiere licencia de Google.
+- **Extensiones:** solo Manifest V3, y el motor admite parte de las funciones de Chrome. No se actualizan solas.
+- **Contraseñas:** necesitan un llavero en el sistema (GNOME Keyring o KWallet). No se sincronizan con otros equipos.
+- **Actualizaciones:** el motor se actualiza solo. Las versiones nuevas de Bandyt todavía se instalan a mano, desde la página de descargas.
+- **Sitios peligrosos:** son listas públicas de una vez por día. Safe Browsing de Google, que usa Chrome, es más amplio y rápido.
+- **Impresión:** Ctrl+P guarda un PDF; para papel, imprimilo desde el visor del sistema.
+
+## Documentación
+
+[Arquitectura](docs/ARQUITECTURA.md) · [Seguridad](docs/SEGURIDAD.md) · [Rendimiento](docs/RENDIMIENTO.md)
+
+## Licencia
+
+[MIT](LICENSE). El motor es Qt WebEngine (LGPL v3), basado en Chromium, y se descarga aparte durante la instalación. La tipografía Onest usa la licencia OFL, incluida en `assets/fonts`. Quickzap tiene su [repositorio propio](https://github.com/Enzo-sh/Quickzap).

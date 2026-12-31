@@ -1,0 +1,243 @@
+import QtQuick
+import QtQuick.Dialogs
+import QtQuick.Templates as T
+import Bandyt.Core
+import Bandyt.Ui
+
+Rectangle {
+    id: page
+    property var browser: null
+    property string section: ""
+    readonly property string shown: section || "apariencia"
+    readonly property var sections: [
+        { id: "apariencia", name: "Apariencia", icon: "palette" }, { id: "inicio", name: "Inicio", icon: "home" },
+        { id: "busqueda", name: "Búsqueda", icon: "search" }, { id: "rendimiento", name: "Rendimiento", icon: "gauge" },
+        { id: "seguridad", name: "Seguridad", icon: "lock" }, { id: "privacidad", name: "Privacidad y permisos", icon: "shield" }, { id: "descargas", name: "Descargas", icon: "download" },
+        { id: "atajos", name: "Atajos de teclado", icon: "keyboard" }, { id: "acerca", name: "Acerca de Bandyt", icon: "raccoon" }
+    ]
+    readonly property bool wide: width > 760
+    color: Theme.page
+    focus: true
+    property bool needsRestart: false
+    function go(id) { browser.tabs.set(browser.tabs.currentId, "url", "bandyt:ajustes/" + id) }
+    onShownChanged: view.contentY = 0
+
+    component Option: Item {
+        property string label
+        property string note
+        default property alias control: slot.data
+        width: parent ? parent.width : 0
+        height: Math.max(56, texts.implicitHeight + 22)
+        Column {
+            id: texts
+            anchors { left: parent.left; right: slot.left; rightMargin: 20; verticalCenter: parent.verticalCenter }
+            spacing: 3
+            Label { width: parent.width; text: label; wrapMode: Text.Wrap; maximumLineCount: 2 }
+            Label { width: parent.width; visible: note !== ""; text: note; color: Theme.textSoft; font.pixelSize: Theme.fontS; wrapMode: Text.Wrap; maximumLineCount: 5; lineHeight: 1.2 }
+        }
+        Item { id: slot; width: childrenRect.width; height: childrenRect.height; anchors { right: parent.right; verticalCenter: parent.verticalCenter } }
+        Rectangle { width: parent.width; height: 1; anchors.bottom: parent.bottom; color: Theme.line }
+    }
+    component Check: Option {
+        id: check
+        property string key
+        property bool restart: false
+        signal changed()
+        Toggle { checked: Settings[check.key]; text: check.label; onToggled: { Settings[check.key] = checked; if (check.restart) page.needsRestart = true; check.changed() } }
+    }
+    component Heading: Label { font.pixelSize: Theme.fontL; font.weight: Font.DemiBold; height: 50; topPadding: 18 }
+
+    Column {
+        id: nav
+        x: 24; y: 28; width: page.wide ? 216 : 44; spacing: 2
+        Label { visible: page.wide; text: "Ajustes"; font.pixelSize: Theme.fontXL; font.weight: Font.DemiBold; bottomPadding: 16; leftPadding: 8 }
+        Repeater {
+            model: page.sections
+            MenuEntry {
+                required property var modelData
+                width: nav.width; implicitHeight: 36
+                text: page.wide ? modelData.name : ""
+                iconName: modelData.icon
+                highlighted: page.shown === modelData.id
+                Accessible.name: modelData.name
+                onChosen: page.go(modelData.id)
+            }
+        }
+    }
+    Flickable {
+        id: view
+        anchors { left: nav.right; leftMargin: 32; right: parent.right; top: parent.top; bottom: parent.bottom }
+        contentHeight: body.item ? body.item.implicitHeight + 90 : 0
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        T.ScrollBar.vertical: Scroller {}
+        Loader {
+            id: body
+            y: 34
+            width: Math.min(view.width - 40, 660)
+            sourceComponent: ({ apariencia: looks, inicio: start, busqueda: search, rendimiento: performance, seguridad: security, privacidad: privacy, descargas: downloads, atajos: shortcuts, acerca: about })[page.shown] || looks
+        }
+    }
+    Rectangle {
+        visible: page.needsRestart
+        anchors { bottom: parent.bottom; horizontalCenter: view.horizontalCenter; bottomMargin: 18 }
+        width: restartText.implicitWidth + 36; height: 40; radius: 12; color: Theme.raised; border.color: Theme.line
+        Label { id: restartText; anchors.centerIn: parent; text: "El cambio se aplica la próxima vez que abras Bandyt." }
+    }
+
+    Component { id: looks; Column {
+        Option { label: "Tema"; Segmented { options: [{ value: "system", text: "Del sistema" }, { value: "dark", text: "Oscuro" }, { value: "light", text: "Claro" }]; value: Settings.theme; onPicked: v => Settings.theme = v } }
+        Option { label: "Color de acento"
+            Row { spacing: 8
+                Repeater { model: Theme.accents
+                    T.AbstractButton {
+                        id: swatch
+                        required property var modelData
+                        readonly property bool on: Settings.accent === modelData.value
+                        width: 28; height: 28; hoverEnabled: true
+                        Accessible.role: Accessible.RadioButton; Accessible.name: modelData.name; Accessible.checked: on
+                        onClicked: Settings.accent = modelData.value
+                        background: Rectangle { radius: 14; color: "transparent"; border.width: swatch.on || swatch.visualFocus ? 2 : 0; border.color: Theme.text; Rectangle { anchors.centerIn: parent; width: 20; height: 20; radius: 10; color: swatch.modelData.value } }
+                        Hint { text: swatch.modelData.name; visible: swatch.hovered }
+                    }
+                }
+            } }
+        Option { label: "Pestañas"; Segmented { options: [{ value: "top", text: "Arriba" }, { value: "side", text: "Al costado" }]; value: Settings.tabLayout; onPicked: v => Settings.tabLayout = v } }
+        Option { label: "Botones de la ventana"; enabled: !Settings.systemFrame; opacity: enabled ? 1 : 0.4; Segmented { options: [{ value: "left", text: "Izquierda" }, { value: "right", text: "Derecha" }]; value: Settings.windowButtons; onPicked: v => Settings.windowButtons = v } }
+        Check { key: "macButtons"; label: "Botones de ventana circulares"; note: "Amarillo, verde y rojo" }
+        Check { key: "translucentTabs"; label: "Barra de pestañas translúcida"; note: "Toma los colores de tu fondo de pantalla, difuminados. No muestra las ventanas que haya detrás" }
+        Check { key: "showBookmarksBar"; label: "Mostrar la barra de marcadores"; note: "También con Ctrl+Mayús+B" }
+        Check { key: "showHomeButton"; label: "Mostrar el botón de inicio" }
+        Check { key: "compact"; label: "Barras más bajas"; note: "Deja más lugar para las páginas" }
+        Check { key: "systemFrame"; label: "Usar los bordes de ventana del sistema"; note: "Útil si tu escritorio no permite mover o redimensionar la ventana de Bandyt" }
+        Check { key: "reduceMotion"; label: "Reducir animaciones" }
+    } }
+    Component { id: start; Column {
+        Option { label: "Al abrir Bandyt"; DropDown { width: 230; options: [{ value: "restore", text: "Seguir donde quedé" }, { value: "start", text: "Página de inicio" }, { value: "custom", text: "Una página propia" }]; value: Settings.startup; onPicked: v => Settings.startup = v } }
+        Option { visible: Settings.startup === "custom"; height: visible ? 56 : 0; label: "Página al abrir"; Field { width: 260; text: Settings.startupPage; placeholderText: "ejemplo.com"; invalid: text !== "" && String(Urls.asAddress(text)) === ""; onEditingFinished: if (!invalid) Settings.startupPage = text } }
+        Option { label: "Botón de inicio"; note: "Vacío: la página de inicio de Bandyt"; Field { width: 260; text: Settings.homePage === "bandyt:inicio" ? "" : Settings.homePage; placeholderText: "Página de inicio de Bandyt"; invalid: text !== "" && String(Urls.asAddress(text)) === ""; onEditingFinished: if (!invalid) Settings.homePage = text || "bandyt:inicio" } }
+        Heading { text: "Página de inicio" }
+        Option { label: "Fondo"; Segmented { options: [{ value: "brand", text: "Bandyt" }, { value: "plain", text: "Liso" }, { value: "image", text: "Imagen" }]; value: Settings.startBackground; onPicked: v => { if (v === "image" && !Settings.startImage) photo.open(); else Settings.startBackground = v } } }
+        Option { visible: Settings.startBackground === "image"; height: visible ? 56 : 0; label: "Imagen de fondo"; note: decodeURIComponent(Settings.startImage.split("/").pop()); PushButton { text: "Elegir imagen"; onClicked: photo.open() } }
+        Check { key: "startTiles"; label: "Mostrar accesos"; note: "Los que fijes y los sitios que más visitás" }
+        Check { key: "startClock"; label: "Mostrar la hora" }
+        FileDialog { id: photo; title: "Imagen de fondo"; nameFilters: ["Imágenes (*.jpg *.jpeg *.png *.webp)"]; onAccepted: { Settings.startImage = String(selectedFile); Settings.startBackground = "image" } }
+    } }
+    Component { id: search; Column {
+        Option { label: "Buscador"; note: "Se usa cuando lo que escribís no es una dirección"; DropDown { options: Urls.engines(); value: Settings.searchEngine; onPicked: v => Settings.searchEngine = v } }
+        Option { visible: Settings.searchEngine === "custom"; height: visible ? Math.max(56, 70) : 0; label: "Dirección del buscador"; note: "Poné %s donde va el texto buscado"
+            Field { width: 340; text: Settings.customSearch; placeholderText: "https://ejemplo.com/buscar?q=%s"; invalid: text !== "" && !Urls.isValidTemplate(text); onEditingFinished: if (Urls.isValidTemplate(text)) Settings.customSearch = text } }
+        Check { visible: Assistant.available; height: visible ? 70 : 0; key: "assistant"; label: "Quickzap, tu IA local"; note: "En la barra de direcciones, en un panel (Alt+Q) y al seleccionar texto. Se enciende al usarla y se apaga tras 10 minutos sin uso" }
+        Option { visible: Assistant.available && Settings.assistant; height: visible ? 70 : 0; label: "Respuesta al buscar"; note: "Quickzap lee los resultados en tu equipo. Automática enciende el modelo en cada búsqueda y ocupa memoria"
+            DropDown { width: 170; options: [{ value: "auto", text: "Automática" }, { value: "click", text: "Al tocar el botón" }, { value: "off", text: "Desactivada" }]; value: Settings.searchAnswers; onPicked: v => Settings.searchAnswers = v } }
+        Option { visible: Assistant.available && Settings.assistant; height: visible ? 56 : 0; label: "Modelo y opciones"; note: Assistant.model ? "Ahora usa " + Assistant.model : "Se eligen en la interfaz de Quickzap"
+            PushButton { text: "Modelo y memoria"; iconName: "book"; onClicked: page.browser.openInternal("bandyt:memoria") } }
+        Label { width: parent.width; topPadding: 16; wrapMode: Text.Wrap; maximumLineCount: 4; lineHeight: 1.3; color: Theme.textSoft; font.pixelSize: Theme.fontS
+            text: "Las sugerencias salen de tus pestañas, marcadores e historial, en tu equipo. Bandyt no envía lo que escribís hasta que apretás Enter." }
+    } }
+    Component { id: performance; Column {
+        Check { key: "suspendTabs"; label: "Suspender pestañas inactivas"; note: "No se suspenden las que tienen audio, llamadas, descargas o formularios a medio escribir" }
+        Option { label: "Congelar después de"; note: "La página queda en memoria pero deja de usar el procesador"; enabled: Settings.suspendTabs; opacity: enabled ? 1 : 0.4; DropDown { width: 150; options: [{ value: 20, text: "20 segundos" }, { value: 60, text: "1 minuto" }, { value: 300, text: "5 minutos" }]; value: Settings.freezeAfterSec; onPicked: v => Settings.freezeAfterSec = v } }
+        Option { label: "Liberar la memoria después de"; note: "Se recarga al volver. Las pestañas fijadas solo se congelan"; enabled: Settings.suspendTabs; opacity: enabled ? 1 : 0.4; DropDown { width: 150; options: [{ value: 5, text: "5 minutos" }, { value: 10, text: "10 minutos" }, { value: 30, text: "30 minutos" }, { value: 120, text: "2 horas" }]; value: Settings.discardAfterMin; onPicked: v => Settings.discardAfterMin = v } }
+        Option { visible: Settings.suspendExceptions.length > 0; height: visible ? Math.max(56, chips.height + 24) : 0; label: "Sitios que no se suspenden"
+            Flow { id: chips; width: 330; spacing: 6; Repeater { model: Settings.suspendExceptions; PushButton { required property string modelData; implicitHeight: 28; text: modelData; iconName: "close"; onClicked: { const m = modelData; Settings.suspendExceptions = Settings.suspendExceptions.filter(s => s !== m) } } } } }
+        Check { key: "sharedProcesses"; restart: true; label: "Un proceso por sitio"; note: "Las pestañas del mismo sitio comparten proceso y ocupan menos memoria. Si una falla, fallan las de ese sitio" }
+        Heading { text: "Placa de video" }
+        Option { label: Graphics.card; note: ({ performance: "En uso al máximo: dibujo en la placa y más memoria de video, que ahorra RAM", balanced: "En uso, con ajustes para ahorrar energía", compatible: "En modo compatible", software: "Sin usar: dibuja el procesador" })[Graphics.mode] || ""
+            PushButton { text: "Diagnóstico"; onClicked: page.browser.openTab("chrome://gpu") } }
+        Check { key: "hardwareAcceleration"; restart: true; label: "Aceleración por hardware"; note: "Desactivala solo si ves fallas gráficas" }
+        Option { label: "Modo gráfico"; note: "Automático usa el máximo si hay una placa dedicada"; enabled: Settings.hardwareAcceleration; opacity: enabled ? 1 : 0.4; DropDown { width: 170; options: [{ value: "auto", text: "Automático" }, { value: "performance", text: "Máximo rendimiento" }, { value: "compatible", text: "Compatible" }]; value: Settings.graphicsMode; onPicked: v => { Settings.graphicsMode = v; page.needsRestart = true } } }
+        Heading { text: "Páginas" }
+        Check { key: "smoothScrolling"; label: "Desplazamiento suave" }
+        Option { label: "Caché en disco"; DropDown { width: 150; options: [{ value: 50, text: "50 MB" }, { value: 150, text: "150 MB" }, { value: 500, text: "500 MB" }, { value: 1000, text: "1 GB" }]; value: Settings.cacheLimitMb; onPicked: v => Settings.cacheLimitMb = v } }
+        Item { width: 1; height: 16 }
+        PushButton { text: "Ver consumo actual"; iconName: "gauge"; onClicked: page.browser.openInternal("bandyt:rendimiento") }
+    } }
+    Component { id: security; Column {
+        id: safe
+        property var passwords: null
+        Heading { text: "Revisión"; topPadding: 0; height: 32 }
+        Option { label: "Motor web"; note: Updater.status; PushButton { visible: Updater.supported; text: "Actualizar"; enabled: !Updater.busy && !Updater.ready; onClicked: Updater.check() } }
+        Option { label: "Lista de sitios peligrosos"; note: Engine.threats.status; PushButton { text: "Actualizar"; enabled: Settings.safeBrowsing; onClicked: Engine.threats.update() } }
+        Option { label: "Contraseñas"
+            note: !safe.passwords ? "Busca repetidas y débiles, sin que salgan de tu equipo" : safe.passwords.total === undefined ? Vault.error : safe.passwords.total === 0 ? "No hay contraseñas guardadas"
+                : safe.passwords.reused + safe.passwords.weak === 0 ? "Las " + safe.passwords.total + " están bien" : safe.passwords.reused + " repetidas y " + safe.passwords.weak + " débiles, de " + safe.passwords.total
+            PushButton { text: "Revisar"; onClicked: safe.passwords = Vault.review() } }
+        Heading { text: "Protección" }
+        Check { key: "safeBrowsing"; label: "Avisar ante sitios peligrosos"; note: "Compara con listas de phishing y malware en tu equipo. No envía las direcciones que visitás" }
+        Check { key: "httpsFirst"; label: "Usar siempre conexiones seguras"; note: "Entra por HTTPS y pide permiso antes de abrir un sitio que no lo admite" }
+        Option { visible: Settings.httpExceptions.length > 0; height: visible ? Math.max(56, exceptions.height + 24) : 0; label: "Sitios que aceptaste sin cifrar"
+            Flow { id: exceptions; width: 330; spacing: 6; Repeater { model: Settings.httpExceptions; PushButton { required property string modelData; implicitHeight: 28; text: modelData; iconName: "close"; onClicked: { const m = modelData; Settings.httpExceptions = Settings.httpExceptions.filter(s => s !== m) } } } } }
+        Check { key: "warnDownloads"; label: "Retener descargas que pueden dañar el equipo"; note: "Programas e instaladores quedan sin abrir hasta que los confirmes" }
+        Check { key: "siteIsolation"; restart: true; label: "Aislar cada sitio en su proceso"; note: "Impide que una página lea datos de otra. Usa algo más de memoria en páginas con contenido incrustado" }
+        Option { label: "DNS seguro"; note: "Cifra la consulta de cada dirección. El servicio que elijas ve qué dominios visitás, en lugar de tu proveedor"; DropDown { width: 170; options: [{ value: "system", text: "El del sistema" }, { value: "quad9", text: "Quad9" }, { value: "cloudflare", text: "Cloudflare" }, { value: "google", text: "Google" }]; value: Settings.secureDns; onPicked: v => Settings.secureDns = v } }
+    } }
+    Component { id: privacy; Column {
+        id: priv
+        Check { key: "blockTrackers"; label: "Bloquear publicidad y rastreadores conocidos"; note: "Se bloquean " + Engine.filter.blocked + " pedidos desde que abriste Bandyt. Si un sitio falla, desactivalo solo ahí desde el candado" }
+        Check { key: "thirdPartyCookies"; label: "Permitir cookies de terceros"; note: "Sin ellas algunos inicios de sesión y contenidos incrustados fallan" }
+        Check { key: "rememberHistory"; label: "Guardar el historial" }
+        Option { label: "Contraseñas"; note: "Cifradas con una clave que guarda el llavero de tu sistema"; PushButton { text: "Administrar"; iconName: "key"; onClicked: page.browser.openInternal("bandyt:claves") } }
+        Option { label: "Datos de navegación"; PushButton { text: "Borrar datos"; iconName: "trash"; onClicked: clear.open() } }
+        Heading { text: "Cuando un sitio pide permiso" }
+        Repeater {
+            model: [["permCamera", "Cámara"], ["permMicrophone", "Micrófono"], ["permScreen", "Compartir pantalla"], ["permLocation", "Ubicación"], ["permNotifications", "Notificaciones"], ["permClipboard", "Leer el portapapeles"]]
+            Option { required property var modelData; label: modelData[1]; Segmented { options: [{ value: "ask", text: "Preguntar" }, { value: "block", text: "Bloquear" }]; value: Settings[modelData[0]]; onPicked: v => Settings[modelData[0]] = v } }
+        }
+        Heading { text: "Permisos guardados" }
+        Label { visible: Permissions.count === 0; text: "Todavía no guardaste decisiones para ningún sitio."; color: Theme.textSoft }
+        Repeater {
+            model: Permissions
+            Option {
+                id: saved
+                required property string origin
+                required property string type
+                required property string label_
+                required property bool allowed
+                label: origin.replace(/^https?:\/\//, ""); note: label_
+                Row { spacing: 6
+                    Segmented { options: [{ value: true, text: "Permitir" }, { value: false, text: "Bloquear" }]; value: saved.allowed; onPicked: v => Permissions.remember(saved.origin, saved.type, v) }
+                    IconButton { iconName: "trash"; hint: "Olvidar"; onClicked: Permissions.forget(saved.origin, saved.type) }
+                }
+            }
+        }
+        Item { width: 1; height: 14; visible: Permissions.count > 1 }
+        PushButton { visible: Permissions.count > 1; text: "Olvidar todos"; danger: true; onClicked: Permissions.forgetAll() }
+        ClearData { id: clear; browser: page.browser }
+    } }
+    Component { id: downloads; Column {
+        Option { label: "Carpeta de descargas"; note: Downloads.directory; PushButton { text: "Cambiar"; onClicked: folder.open() } }
+        Check { key: "askDownload"; label: "Preguntar dónde guardar cada archivo" }
+        FolderDialog { id: folder; title: "Carpeta de descargas"; onAccepted: Settings.downloadDir = Urls.localPath(selectedFolder) }
+    } }
+    Component { id: shortcuts; Column {
+        Repeater {
+            model: [["Pestaña nueva", "Ctrl+T"], ["Cerrar pestaña", "Ctrl+W"], ["Reabrir pestaña cerrada", "Ctrl+Mayús+T"], ["Pestaña siguiente o anterior", "Ctrl+Tab, Ctrl+Mayús+Tab"], ["Ir a la pestaña 1 a 8, o a la última", "Ctrl+1 a Ctrl+8, Ctrl+9"], ["Mover la pestaña", "Ctrl+Mayús+Av Pág, Re Pág"],
+                    ["Ventana nueva", "Ctrl+N"], ["Ventana privada", "Ctrl+Mayús+N"], ["Barra de direcciones", "Ctrl+L"], ["Abrir lo escrito en otra pestaña", "Alt+Enter"], ["Atrás y adelante", "Alt+←, Alt+→"], ["Recargar", "Ctrl+R"], ["Recargar sin caché", "Ctrl+Mayús+R"], ["Inicio", "Alt+Inicio"],
+                    ["Quickzap", "Alt+Q"], ["Buscar en la página", "Ctrl+F"], ["Acercar, alejar, 100 %", "Ctrl++, Ctrl+-, Ctrl+0"], ["Guardar o imprimir en PDF", "Ctrl+P"], ["Silenciar pestaña", "Ctrl+M"], ["Pantalla completa", "F11"], ["Herramientas de desarrollo", "F12"],
+                    ["Guardar marcador", "Ctrl+D"], ["Barra de marcadores", "Ctrl+Mayús+B"], ["Marcadores", "Ctrl+Mayús+O"], ["Historial", "Ctrl+H"], ["Descargas", "Ctrl+J"], ["Rendimiento", "Mayús+Esc"], ["Ajustes", "Ctrl+,"], ["Menú", "Alt+F"], ["Salir", "Ctrl+Mayús+Q"]]
+            Item { required property var modelData; width: parent ? parent.width : 0; height: 36
+                Label { text: parent.modelData[0]; height: 36 }
+                Label { text: parent.modelData[1]; height: 36; anchors.right: parent.right; color: Theme.textSoft }
+                Rectangle { width: parent.width; height: 1; anchors.bottom: parent.bottom; color: Theme.line } }
+        }
+    } }
+    Component { id: about; Column {
+        id: info
+        spacing: 4
+        property bool isDefault: System.isDefaultBrowser()
+        Row { spacing: 18; bottomPadding: 18
+            Image { source: "qrc:/bandyt/logo/app-icon.svg"; width: 84; height: 84; sourceSize: Qt.size(168, 168) }
+            Column { spacing: 7; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -9
+                Image { source: "image://icon/wordmark/" + Theme.text.toString().slice(-6); width: 130; height: 35; sourceSize: Qt.size(260, 70); fillMode: Image.PreserveAspectFit; horizontalAlignment: Image.AlignLeft }
+                Label { text: "Versión " + Qt.application.version; color: Theme.textSoft } } }
+        Option { label: "Motor web"; note: "Chromium " + Engine.chromiumVersion + ", mediante Qt WebEngine " + Engine.engineVersion }
+        Check { visible: Updater.supported; height: visible ? 56 : 0; key: "autoUpdate"; label: "Actualizar el motor solo"; note: Updater.status }
+        Item { visible: Updater.supported; width: parent.width; height: visible ? 50 : 0
+            PushButton { y: 8; text: Updater.busy ? "Buscando…" : "Buscar actualizaciones"; iconName: "reload"; enabled: !Updater.busy && !Updater.ready; onClicked: Updater.check() } }
+        Option { visible: System.canSetDefault; height: visible ? 56 : 0; label: "Navegador predeterminado"; note: info.isDefault ? "Bandyt abre los enlaces de este equipo" : "Los enlaces de otros programas se abren con otro navegador"
+            PushButton { visible: !info.isDefault; text: "Usar Bandyt"; onClicked: { info.isDefault = System.makeDefaultBrowser(); if (info.isDefault) page.browser.toast("Bandyt es tu navegador predeterminado") } } }
+        Option { label: "Volver a los ajustes originales"; note: "No borra marcadores, historial ni permisos"; PushButton { text: "Restablecer"; danger: true; onClicked: reset.open() } }
+        Card { id: reset; title: "¿Restablecer los ajustes?"; message: "Se pierden el tema, el buscador, la página de inicio y el resto de tus preferencias."; acceptText: "Restablecer"; dangerous: true; onAccepted: { Settings.resetAll(); page.browser.toast("Ajustes restablecidos") } }
+    } }
+}

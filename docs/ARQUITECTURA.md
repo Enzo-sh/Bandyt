@@ -1,0 +1,56 @@
+# Arquitectura
+
+## Elección del motor
+
+| Opción | Compatibilidad | Consumo | Linux y Windows | Resultado |
+|---|---|---|---|---|
+| Electron | Alta | Suma Node y una interfaz web con su propio proceso | Sí | Descartado |
+| CEF | Alta | Bajo | Sí | Válido; obliga a escribir toda la interfaz e integración aparte |
+| WebKitGTK / WebView2 | Distinta en cada sistema | Bajo | Un motor diferente por sistema | Descartado |
+| GeckoView / Servo | No hay versión de escritorio integrable y estable | – | – | Descartado |
+| **Qt WebEngine** | Alta (Chromium) | Sin proceso para la interfaz | Sí, mismo motor | **Elegido** |
+
+La interfaz es QML nativo y se dibuja en la misma escena que la página. No hay HTML propio, ni Node, ni Python.
+
+## Capas
+
+```
+ui/            Interfaz (QML)
+  engine/      Única parte de la interfaz que toca QtWebEngine
+src/app/       Arranque, instancia única, iconos
+src/engine/    Perfiles, permisos, descargas, extensiones, filtros y sitios peligrosos
+src/assistant/ Quickzap: encendido, conversación, correcciones y descarga del modelo
+src/platform/  Fondo translúcido, memoria y CPU, placa de video, llavero, actualizador
+src/core/      Pestañas, sesión, historial, marcadores, contraseñas, ajustes, direcciones
+scripts/       Instalación y armado del motor
+```
+
+`core` no depende del motor ni de la interfaz, y por eso se prueba sin abrir una ventana. `TabModel` es la única fuente de verdad: el motor escribe en él y la interfaz lo lee. `ui/chrome/PageMenu.qml` también importa QtWebEngine, solo por los nombres de las acciones del menú contextual.
+
+## Decisiones
+
+- **El perfil nace con su carpeta.** Cambiarla después hace caer al motor al activar una extensión; es un error conocido de Qt 6.10 y 6.11.
+- **Páginas internas nativas.** Inicio, historial, ajustes y las demás (`bandyt:`) son QML: no abren un proceso.
+- **El motor se crea tarde.** Una pestaña restaurada guarda solo título y dirección hasta que se la mira.
+- **Una base SQLite** para historial, marcadores, descargas y permisos; un INI para ajustes; un JSON atómico para la sesión, que se guarda como mucho 1,5 s después de cada cambio.
+- **Una sola instancia por perfil.** Abrir un enlace desde otro programa se lo pasa a la ventana existente.
+- **Ventanas privadas** con un perfil en memoria que se destruye al cerrar la última. No heredan permisos guardados.
+- **Permisos.** Se pregunta siempre, y las decisiones se ven y se cambian en Ajustes. Por defecto nada queda concedido.
+- **Placa de video.** Con una dedicada se dibuja en la placa y se usa más memoria de video. Si Bandyt se cae en los primeros 15 segundos, la vez siguiente abre en modo compatible.
+- **Sandbox obligatorio.** Bandyt nunca lo desactiva. Si el sistema lo impide, el instalador explica cómo autorizarlo.
+- **Identificación.** Se quita `QtWebEngine` del agente de usuario, porque muchos sitios rechazan navegadores que no reconocen. La excepción son `accounts.google.com` y `accounts.youtube.com`: comparan esa identificación con otras señales y rechazan a quien dice ser Chrome sin serlo, así que ahí va la real, por red y en JavaScript. Tras una redirección el motor no deja cambiarla, y por eso Bandyt vuelve a entrar directo.
+- **Barra translúcida sin transparencia.** Se pinta con el fondo de pantalla del usuario (COSMIC, GNOME, KDE o Windows), reducido a 96×54 y difuminado una vez. Así no se ven otras ventanas y no hay desenfoque en vivo que gaste placa. La claridad se acota para que el texto se lea con cualquier fondo.
+- **Respuesta al buscar.** `SearchAnswer.qml` lee títulos y textos de la página de resultados ya cargada, sin pedir nada más a la red, y Quickzap (`search.py`) obliga al modelo a contestar solo con eso y a citar. No hay modelos reentrenados: sirve con cualquiera y no inventa menos por saber más, sino por tener la fuente delante. La lectura es genérica (títulos con enlace); si un buscador cambia mucho su página, puede quedarse sin resultados.
+- **Investigación.** Quickzap decide cuándo hace falta buscar y se lo pide a Bandyt, que abre el buscador del usuario en una vista oculta (`Researcher.qml`), lee los resultados y la destruye. Quickzap abre solo los sitios de su lista, por HTTPS, y descarta redirecciones a otros.
+- **Memoria de Quickzap.** Vive en Quickzap (`memory.py`, `verify.py`), no en Bandyt. El modelo no decide solo: su veredicto vale únicamente si cita una frase que está en la fuente y que contiene las cifras de la corrección. Detalle en `extras/quickzap/docs/MEMORY.md`.
+- **Errores propios.** Conexión, certificado y caída de una página tienen su pantalla, con salida segura por defecto.
+
+## Compilar y probar
+
+```bash
+cmake -S . -B obra -G Ninja -DCMAKE_BUILD_TYPE=Release   # Qt 6.8 o posterior con WebEngine
+cmake --build obra
+ctest --test-dir obra
+```
+
+Pruebas de interfaz (X11, con `xdotool`): `tests/e2e/prueba.py`, `tests/e2e/funciones.py`, `tests/e2e/memoria.py`, `tests/e2e/buscador.py` y `tests/e2e/estabilidad.py`; el sitio de prueba es `tests/e2e/sitio.py`.

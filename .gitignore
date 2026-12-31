@@ -1,0 +1,15 @@
+# Claves y firmas: nunca se publican
+firma/
+firma-bandyt/
+*.keystore
+*.jks
+clave.txt
+# Compilación y datos
+obra/
+build/
+android/salida/
+__pycache__/
+*.py[cod]
+*.db
+*.apk
+*.tar.gz

@@ -1,0 +1,84 @@
+#include "Database.h"
+#include <QDebug>
+#include <QSqlError>
+#include <QUuid>
+#include <QVariant>
+
+Database::Database(const QString &path)
+    : m_name(QUuid::createUuid().toString(QUuid::Id128)),
+      m_db(QSqlDatabase::addDatabase("QSQLITE", m_name))
+{
+    m_db.setDatabaseName(path);
+    if (!m_db.open()) {
+        qWarning() << "No se pudo abrir la base de datos" << path << m_db.lastError().text();
+        return;
+    }
+    query("PRAGMA journal_mode=WAL");
+    query("PRAGMA synchronous=NORMAL");
+    query("PRAGMA foreign_keys=ON");
+    query("PRAGMA cache_size=-1024"); // 1 MB alcanza para estos volúmenes
+    migrate();
+}
+
+Database::~Database()
+{
+    m_db.close();
+    m_db = {};
+    QSqlDatabase::removeDatabase(m_name);
+}
+
+QSqlQuery Database::query(const QString &sql, const QVariantList &args) const
+{
+    QSqlQuery q(m_db);
+    q.setForwardOnly(true);
+    if (!q.prepare(sql)) {
+        qWarning() << "SQL inválido:" << sql << q.lastError().text();
+        return q;
+    }
+    for (const auto &a : args)
+        q.addBindValue(a);
+    if (!q.exec())
+        qWarning() << "Falló la consulta:" << sql << q.lastError().text();
+    return q;
+}
+
+void Database::migrate()
+{
+    int version = 0;
+    {
+        auto q = query("PRAGMA user_version");
+        if (q.next())
+            version = q.value(0).toInt();
+    }
+    if (version < 1) {
+        transaction();
+        query("CREATE TABLE urls(id INTEGER PRIMARY KEY, url TEXT UNIQUE NOT NULL, title TEXT NOT NULL DEFAULT '',"
+              " icon TEXT NOT NULL DEFAULT '', visits INTEGER NOT NULL DEFAULT 0, last_visit INTEGER NOT NULL DEFAULT 0)");
+        query("CREATE TABLE visits(id INTEGER PRIMARY KEY, url_id INTEGER NOT NULL REFERENCES urls(id) ON DELETE CASCADE,"
+              " at INTEGER NOT NULL)");
+        query("CREATE INDEX visits_at ON visits(at DESC)");
+        query("CREATE INDEX visits_url ON visits(url_id)");
+        query("CREATE INDEX urls_rank ON urls(visits DESC, last_visit DESC)");
+        query("CREATE TABLE bookmarks(id INTEGER PRIMARY KEY, url TEXT NOT NULL, title TEXT NOT NULL,"
+              " folder TEXT NOT NULL DEFAULT '', icon TEXT NOT NULL DEFAULT '', position INTEGER NOT NULL DEFAULT 0,"
+              " created INTEGER NOT NULL)");
+        query("CREATE INDEX bookmarks_url ON bookmarks(url)");
+        query("CREATE TABLE downloads(id INTEGER PRIMARY KEY, url TEXT NOT NULL, path TEXT NOT NULL, mime TEXT,"
+              " total INTEGER NOT NULL DEFAULT 0, received INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL,"
+              " started INTEGER NOT NULL)");
+        query("CREATE TABLE permissions(origin TEXT NOT NULL, type TEXT NOT NULL, allowed INTEGER NOT NULL,"
+              " PRIMARY KEY(origin, type))");
+        query("CREATE TABLE tiles(id INTEGER PRIMARY KEY, url TEXT NOT NULL, title TEXT NOT NULL,"
+              " position INTEGER NOT NULL)");
+        query("PRAGMA user_version=1");
+        commit();
+    }
+    if (version < 2) {
+        transaction();
+        query("CREATE TABLE logins(id INTEGER PRIMARY KEY, origin TEXT NOT NULL, username TEXT NOT NULL,"
+              " secret BLOB NOT NULL, changed INTEGER NOT NULL, UNIQUE(origin, username))");
+        query("CREATE TABLE login_never(origin TEXT PRIMARY KEY)");
+        query("PRAGMA user_version=2");
+        commit();
+    }
+}
