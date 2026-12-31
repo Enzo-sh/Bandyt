@@ -78,7 +78,7 @@ Borrá `~/.local/share/bandyt-app`, `~/.local/bin/bandyt` y `~/.local/share/appl
 
 ## Limitaciones conocidas
 
-- **Acceso a Google:** Google decide qué navegadores acepta y puede rechazar a Bandyt.
+- **Acceso a Google:** funciona en Linux, pero Google decide qué navegadores acepta y puede cambiarlo. En Android suele bloquearlo: ahí está «Abrir en otro navegador».
 - **Video protegido:** no se probó con cada servicio, y la calidad puede quedar limitada.
 - **Extensiones:** algunas usan funciones de Chrome que el motor no tiene.
 - **Quickzap:** depende del modelo que uses. Aprende guardando lo que comprueba, no cambiando el modelo.
