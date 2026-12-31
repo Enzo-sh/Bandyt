@@ -67,15 +67,21 @@ python3 ~/.local/share/bandyt-app/motor.py volver
 
 Borrá `~/.local/share/bandyt-app`, `~/.local/bin/bandyt` y `~/.local/share/applications/bandyt.desktop`. Tus datos están aparte, en `~/.local/share/bandyt`.
 
+## Qué incluye
+
+- **Actualizaciones con un clic**, firmadas. El motor web se actualiza solo.
+- **Extensiones de Chrome** (Manifest V3), que se mantienen al día.
+- **Contraseñas cifradas**, con el llavero del sistema o con una clave maestra. Un archivo cifrado las lleva a otro equipo junto con los marcadores.
+- **Impresión** en papel o PDF, con selección de páginas, copias y doble faz.
+- **Aviso de sitios peligrosos**, con listas que se revisan cada pocas horas en tu equipo.
+- **Netflix, Disney+ y similares**, si tenés Google Chrome o Firefox instalado: el motor usa su componente Widevine.
+
 ## Limitaciones conocidas
 
-- **Acceso a Google:** Google decide qué navegadores acepta. Bandyt se identifica ahí con su motor real, pero puede dejar de admitirlo.
-- **Quickzap no se entrena:** el modelo no cambia. Lo que aprende se guarda aparte y se le muestra cuando hace falta. Un modelo chico puede no reconocer una prueba válida.
-- **Netflix, Disney+ y similares:** Bandyt no puede incluir Widevine, pero el motor usa el de Google Chrome o Firefox si están instalados. No se probó con cada servicio, y la calidad puede quedar limitada.
-- **Extensiones:** solo Manifest V3, y el motor admite parte de las funciones de Chrome.
-- **Sincronización:** no es automática. En Contraseñas, «Llevar a otro equipo» guarda un archivo cifrado con contraseñas y marcadores.
-- **Sitios peligrosos:** son listas públicas que se revisan cada pocas horas. Safe Browsing de Google es más amplio y rápido, pero exige una clave suya.
-- **Impresión:** usa las impresoras configuradas en el sistema (CUPS). Si no hay ninguna, guarda un PDF.
+- **Acceso a Google:** Google decide qué navegadores acepta y puede rechazar a Bandyt.
+- **Video protegido:** no se probó con cada servicio, y la calidad puede quedar limitada.
+- **Extensiones:** algunas usan funciones de Chrome que el motor no tiene.
+- **Quickzap:** depende del modelo que uses. Aprende guardando lo que comprueba, no cambiando el modelo.
 
 ## Documentación
 
