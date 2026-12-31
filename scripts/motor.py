@@ -343,6 +343,23 @@ def puede_ubuntu():
 
 
 # ---------- Bandyt ----------
+def rutas_relativas(destino):
+    """Qt guarda en qt6.conf la carpeta donde se armó. En una copia tiene que apuntar a sí
+    misma: la original se borra en la actualización siguiente."""
+    conf = os.path.join(destino, 'bin/qt6.conf')
+    texto = open(conf).read()
+    m = re.search(r'^Prefix *= *(.+)$', texto, re.M)
+    if not m:
+        raise Falla('la configuración de Qt no es la esperada')
+    if m[1].startswith('/'):
+        texto = texto.replace(m[1] + '/', '').replace(m[0], 'Prefix = ..')
+    if re.search(r'= */', texto):
+        raise Falla('la configuración de Qt tiene rutas fijas')
+    os.unlink(conf)  # no se escribe sobre el archivo compartido
+    with open(conf, 'w') as f:
+        f.write(texto)
+
+
 def firma_valida(datos, firma):
     """RSA PKCS#1 v1.5 con SHA-256, comparando el bloque completo."""
     largo = (CLAVE.bit_length() + 7) // 8
@@ -408,6 +425,7 @@ def programa(actual):
                     os.unlink(os.path.join(destino, f))  # se reemplaza, no se escribe sobre el compartido
             shutil.copyfile(os.path.join(nuevo, 'bin/bandyt'), os.path.join(destino, 'bin/bandyt'))
             os.chmod(os.path.join(destino, 'bin/bandyt'), 0o755)
+            rutas_relativas(destino)
             bien, detalle = probar(destino)
             if not bien:
                 raise Falla('la versión nueva no pasó la prueba: ' + detalle)
