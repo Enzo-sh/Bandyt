@@ -8,13 +8,38 @@
 | Suspender pestañas (10 min, o antes si queda menos del 10 % de RAM) | Se cierra su proceso; al volver se recargan |
 | Un proceso por sitio | Menos procesos repetidos |
 | Carga diferida al restaurar | Solo se carga la pestaña visible |
-| Bloqueo de 99 dominios de publicidad y rastreo | Lo que no se descarga no consume |
+| Bloqueo de anuncios, con unas 140.000 reglas compactas (2,5 MB) | Lo que no se descarga no consume. Unos 5 µs por pedido |
+| Cursor de la barra que deja de parpadear a los pocos segundos | De 4 % a 0 % de procesador en reposo, sin placa de video |
+| Menos reservas de memoria del proceso principal | Unos 27 MB menos recién abierto |
+| El traductor vive en su proceso y se cierra a los 30 segundos | 650 MB mientras traduce, nada después |
 | Sin proceso de repuesto | Chromium deja uno abierto de más; abrir un sitio nuevo puede tardar un instante más |
 | Devolver memoria al cerrar pestañas y al minimizar | Vuelve al sistema en vez de quedar reservada |
 | Dibujo y video en la placa | Menos procesador y menos RAM, si hay una placa compatible |
 | Sin temporizadores en reposo | La interfaz no se redibuja si nada cambia |
 
 No se suspenden pestañas con audio, fijadas (solo se congelan), marcadas como excepción, ni con formularios a medio completar. Tampoco las que el motor informa como ocupadas.
+
+## Mediciones de la versión 1.6
+
+Linux, 2 núcleos, **sin placa de video**, páginas de prueba locales, listas de anuncios completas cargadas. Chromium 159 sin extensiones, en la misma máquina. Dos corridas por caso, con diferencias menores al 2 %. «Propia» es la memoria residente menos la compartida; «total» reparte la compartida entre los procesos (PSS) e incluye las bibliotecas.
+
+| Situación | Bandyt, propia | Chromium, propia | Bandyt, total | Chromium, total |
+|---|---|---|---|---|
+| Recién abierto | 148 MB, 4 procesos | 337 MB, 14 procesos | 287 MB | 423 MB |
+| Una página simple | 166 MB, 5 procesos | 338 MB, 14 procesos | 365 MB | 429 MB |
+| 8 pestañas de 60 MB | 844 MB, 12 procesos | 974 MB, 20 procesos | 989 MB | 982 MB |
+
+Con muchas pestañas pesadas el total queda igualado: pesan las páginas, no el navegador. Unos 50 MB del total de Bandyt son el dibujo por software, que con una placa de video no se usa igual.
+
+**Velocidad en páginas.** El motor de Qt se basa en Chromium 140 y en cálculo puro queda detrás de Chromium 159. Milisegundos, menos es mejor:
+
+| Prueba | Bandyt | Chromium 159 |
+|---|---|---|
+| JavaScript | 120 | 102 |
+| Crear y medir 8.000 elementos | 280 | 177 |
+| JSON | 65 | 40 |
+
+La diferencia es del motor: no cambia al apagar el bloqueador, el aislamiento ni con otras opciones. En sitios con publicidad, lo que no se descarga compensa una parte; eso no se midió con sitios reales.
 
 ## Mediciones de la versión 1.1
 

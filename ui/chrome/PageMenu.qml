@@ -17,12 +17,14 @@ Panel {
     property point at
     readonly property bool image: mediaType === ContextMenuRequest.MediaTypeImage
     readonly property bool playable: mediaType === ContextMenuRequest.MediaTypeVideo || mediaType === ContextMenuRequest.MediaTypeAudio
+    readonly property bool web: !!view && /^https?:/.test(String(view.url))
     readonly property bool plain: !link && !media && !selection && !editable
     function openFor(v, r) {
         view = v
         link = String(r.linkUrl); media = String(r.mediaUrl); mediaType = r.mediaType
         selection = r.selectedText; editable = r.isContentEditable
         parent = v
+        at = r.position
         x = r.position.x; y = r.position.y
         open()
     }
@@ -59,6 +61,8 @@ Panel {
     MenuEntry { width: parent.width; visible: menu.plain; iconName: "download"; text: "Guardar página"; onChosen: menu.act(WebEngineView.SavePage) }
     MenuEntry { width: parent.width; visible: menu.plain; iconName: "print"; text: "Imprimir o guardar PDF"; onChosen: menu.browser.printPage() }
     MenuEntry { width: parent.width; visible: menu.plain; iconName: "file"; text: "Ver código fuente"; onChosen: menu.act(WebEngineView.ViewSource) }
+    MenuEntry { width: parent.width; visible: menu.plain && menu.web; iconName: "translate"; text: menu.view && menu.view.translation ? "Ver original" : "Traducir página"; onChosen: menu.view.translation ? menu.view.showOriginal() : menu.browser.openTranslate() }
     MenuLine {}
+    MenuEntry { width: parent.width; visible: menu.web && !menu.editable && !menu.selection && Settings.blockTrackers && Settings.hideAds; iconName: "shield"; text: "Ocultar este elemento"; onChosen: menu.view.hideAt(menu.at.x, menu.at.y) }
     MenuEntry { width: parent.width; iconName: "code"; text: "Inspeccionar"; onChosen: menu.browser.openDevTools(true) }
 }

@@ -61,7 +61,7 @@ cat > "$HOME/.local/share/applications/bandyt.desktop" <<ENTRADA
 Type=Application
 Name=Bandyt
 GenericName=Navegador web
-Comment=Navega más, con menos
+Comment=Navegador web
 Exec="$DESTINO/bandyt" %U
 Icon=bandyt
 Terminal=false

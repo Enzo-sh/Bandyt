@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Bandyt VERSION 1.5.0 LANGUAGES CXX)
+project(Bandyt VERSION 1.6.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -54,6 +54,9 @@ endif()
 # Motor web: lo único en C++ que conoce a Qt WebEngine.
 qt_add_library(bandyt_engine STATIC
     src/engine/Engine.cpp src/engine/Engine.h
+    src/engine/AdFilter.cpp src/engine/AdFilter.h
+    src/engine/AdBlocker.cpp src/engine/AdBlocker.h
+    src/engine/Translator.cpp src/engine/Translator.h
     src/engine/RequestFilter.cpp src/engine/RequestFilter.h
     src/engine/PermissionStore.cpp src/engine/PermissionStore.h
     src/engine/DownloadManager.cpp src/engine/DownloadManager.h
@@ -80,7 +83,7 @@ set_source_files_properties(ui/theme/Theme.qml ui/controls/MenuState.qml ui/engi
 qt_add_qml_module(bandyt URI Bandyt.Ui VERSION 1.0 RESOURCE_PREFIX /qt/qml NO_PLUGIN QML_FILES ${BANDYT_QML})
 
 file(GLOB BANDYT_ASSETS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/assets CONFIGURE_DEPENDS
-    assets/icons/*.svg assets/logo/*.svg assets/art/*.svg assets/fonts/*.ttf assets/filters/*.txt assets/scripts/*.js)
+    assets/icons/*.svg assets/logo/*.svg assets/art/*.svg assets/fonts/*.ttf assets/filters/*.txt assets/scripts/*.js assets/traductor/*)
 list(TRANSFORM BANDYT_ASSETS PREPEND assets/ OUTPUT_VARIABLE BANDYT_ASSET_FILES)
 qt_add_resources(bandyt "assets" PREFIX "/bandyt" BASE assets FILES ${BANDYT_ASSET_FILES})
 

@@ -22,6 +22,7 @@ Rectangle {
 
     function focusAll() { input.text = internal ? "" : String(url); input.forceActiveFocus(); input.selectAll() }
     function editBookmark() { bookmarkEditor.openFor(Bookmarks.idFor(url)) }
+    function openTranslate() { translatePanel.open() }
     function leave() { suggestions.clear(); popup.close(); browser.focusPage() }
     function submit(newTab) {
         const row = popup.opened && list.currentIndex >= 0 ? suggestions.at(list.currentIndex) : null
@@ -78,6 +79,20 @@ Rectangle {
         Accessible.name: "Dirección o búsqueda"
         MouseArea { anchors.fill: parent; visible: !input.activeFocus; cursorShape: Qt.IBeamCursor; onClicked: bar.focusAll() }
 
+        // El cursor parpadea unos segundos y queda fijo: cada parpadeo redibuja la ventana
+        // y era lo único que gastaba procesador en reposo.
+        cursorDelegate: Rectangle {
+            id: caret
+            width: 1; color: Theme.text
+            property bool lit: true
+            visible: input.cursorVisible && lit
+            Timer { id: blink; property int left: 0; interval: 530; repeat: true; running: input.activeFocus && left > 0; onTriggered: { left--; caret.lit = left % 2 === 0 } }
+            Connections {
+                target: input
+                function onCursorPositionChanged() { caret.lit = true; blink.left = 16; blink.restart() }
+                function onActiveFocusChanged() { caret.lit = true; blink.left = 16 }
+            }
+        }
         property int lastLength: 0
         onActiveFocusChanged: if (activeFocus && text === "" && !bar.internal) { text = String(bar.url); selectAll() }
                               else if (!activeFocus) { text = ""; popup.close(); suggestions.clear() }
@@ -130,6 +145,14 @@ Rectangle {
                 MenuLine {}
                 MenuEntry { width: parent.width; reserveIcon: true; text: "Administrar contraseñas"; onChosen: bar.browser.openInternal("bandyt:claves") }
             }
+        }
+        IconButton {
+            readonly property var web: bar.browser.web
+            visible: !bar.internal && !bar.editing && !!web && !web.failure && (!!web.translation || (web.foreign && Settings.translateOffer))
+            width: 28; height: bar.height - 6; iconSize: 17; iconName: "translate"
+            iconColor: web && web.translation ? Theme.accentInk : Theme.textDim
+            hint: web && web.translation ? "Página traducida" : web ? "Traducir del " + Engine.translator.name(web.language).toLowerCase() + " (Ctrl+Mayús+L)" : ""
+            onClicked: translatePanel.open()
         }
         IconButton {
             id: star
@@ -206,5 +229,6 @@ Rectangle {
         }
     }
     SiteInfo { id: siteInfo; browser: bar.browser; y: bar.height + 6 }
+    TranslatePanel { id: translatePanel; browser: bar.browser; x: bar.width - width; y: bar.height + 6 }
     BookmarkEditor { id: bookmarkEditor; x: bar.width - width; y: bar.height + 6 }
 }

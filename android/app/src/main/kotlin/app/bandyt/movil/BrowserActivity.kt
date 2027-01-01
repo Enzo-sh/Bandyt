@@ -73,6 +73,7 @@ abstract class BrowserActivity : Activity() {
     private val trusted = HashSet<String>()   // certificados que aceptaste en esta sesión
     private val plain = HashSet<String>()     // sitios sin cifrar que aceptaste
     @Volatile private var blocking = true
+    @Volatile private var exceptions: Set<String> = emptySet()
     private var fixedAgent = ""
     private var ownAgent = ""
 
@@ -108,7 +109,7 @@ abstract class BrowserActivity : Activity() {
         prefs = Prefs(this)
         store = Store.get(this)
         look = Look(this, isPrivate)
-        filter = Filter(this)
+        filter = Filter.get(this)
         if (isPrivate) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         paintBars(look)
         build()
@@ -142,7 +143,8 @@ abstract class BrowserActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        blocking = prefs.blockTrackers
+        blocking = prefs.blockAds
+        exceptions = prefs.exceptions
         tab?.web?.let { it.onResume(); it.settings.textZoom = prefs.textZoom }
         tabs.firstOrNull { it.web != null }?.web?.resumeTimers() // vale para todo el proceso
         tabs.forEach { t -> t.web?.let { CookieManager.getInstance().setAcceptThirdPartyCookies(it, prefs.thirdPartyCookies) } }
@@ -697,12 +699,20 @@ abstract class BrowserActivity : Activity() {
         }
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-            if (!blocking || request.isForMainFrame) return null
-            return if (filter.blocks(request.url.host?.lowercase() ?: "", t.pageHost)) filter.empty() else null
+            if (!blocking || request.isForMainFrame || filter.excepted(t.pageHost, exceptions) || !filter.blocks(request, t.pageHost)) return null
+            t.blocked.incrementAndGet()
+            return filter.empty()
         }
+
+        private fun clean(view: WebView, url: String, first: Boolean) {
+            if (blocking && prefs.hideAds && t.web === view && t.problem == null) filter.clean(view, url, first)
+        }
+
+        override fun onPageCommitVisible(view: WebView, url: String) = clean(view, url, true)
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             t.pageHost = Address.host(url)
+            t.blocked.set(0)
             t.icon = null
             t.progress = 5
             if (url != "about:blank") t.url = url
@@ -715,6 +725,9 @@ abstract class BrowserActivity : Activity() {
             if (t.problem == null) t.upgrading = ""
             t.title = view.title ?: ""
             if (t === tab) showAddress()
+            // Muchos anuncios llegan después de la página: se revisa dos veces más y listo.
+            clean(view, url, false)
+            for (wait in longArrayOf(1500, 5000)) Filter.later(wait) { if (t.web === view && view.url == url) clean(view, url, false) }
         }
 
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
@@ -954,6 +967,7 @@ abstract class BrowserActivity : Activity() {
         items.add(Item(R.drawable.ic_download, "Descargas") { try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (e: ActivityNotFoundException) { toast("Abrí la aplicación Archivos") } })
         if (!t.isStart) {
             items.add(Item(R.drawable.ic_text, "Buscar en la página") { finder.visibility = View.VISIBLE; findText.requestFocus(); (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(findText, 0) })
+            if (Address.translated(t.url, "es") != null) items.add(Item(R.drawable.ic_translate, "Traducir página") { translate(t) })
             items.add(Item(R.drawable.ic_screen, "Versión de escritorio", on = t.desktop) { t.desktop = !t.desktop; t.web?.let { it.settings.userAgentString = agent(t, t.url); it.reload() } })
             items.add(Item(R.drawable.ic_print, "Imprimir o guardar PDF") { t.web?.let { w -> (getSystemService(Context.PRINT_SERVICE) as PrintManager).print(t.title.ifEmpty { "Bandyt" }, w.createPrintDocumentAdapter(t.title.ifEmpty { "Bandyt" }), PrintAttributes.Builder().build()) } })
             items.add(Item(R.drawable.ic_external, "Abrir en otro navegador") { openElsewhere(t.url) })
@@ -965,16 +979,36 @@ abstract class BrowserActivity : Activity() {
     @Suppress("DEPRECATION")
     private fun library(kind: String) = startActivity(Intent(this, LibraryActivity::class.java).putExtra(LibraryActivity.KIND, kind))
 
+    /** El componente web de Android no trae traductor: se abre la página a través del de Google. */
+    private fun translate(t: Tab) {
+        val to = resources.configuration.locales[0].language.ifEmpty { "es" }
+        val url = Address.translated(t.url, to) ?: return
+        fun run() { prefs.translateKnown = true; load(url) }
+        if (prefs.translateKnown) run()
+        else ask("Traducir con Google", "La dirección y el texto de la página pasan por los servidores de Google. En páginas donde iniciaste sesión puede no funcionar. Para volver al original, tocá Atrás.", "Traducir", look = look) { run() }
+    }
+
     private fun siteInfo() {
         val t = tab ?: return
         if (t.isStart || address.hasFocus()) return
         val host = Address.host(t.url)
         val secure = t.url.startsWith("https://")
         val state = if (secure && host !in trusted) "La conexión está cifrada" else if (secure) "Certificado no válido, aceptado en esta sesión" else "La conexión no está cifrada"
-        sheet(look, Address.pretty(t.url), listOf(
-            Item(if (secure) R.drawable.ic_lock else R.drawable.ic_unlock, state, t.url.take(200)) {},
+        val items = ArrayList<Item>()
+        items.add(Item(if (secure) R.drawable.ic_lock else R.drawable.ic_unlock, state, t.url.take(200)) {})
+        if (blocking) {
+            val off = filter.excepted(host)
+            val n = t.blocked.get()
+            items.add(Item(R.drawable.ic_shield, "Bloquear anuncios en este sitio", if (off) "Desactivado acá" else if (n == 1) "1 pedido bloqueado en esta página" else "$n pedidos bloqueados en esta página", on = !off) {
+                prefs.exceptions = if (off) prefs.exceptions.filter { host != it && !host.endsWith(".$it") }.toSet() else prefs.exceptions + host
+                exceptions = prefs.exceptions
+                reloadTab()
+            })
+        }
+        items.addAll(listOf(
             Item(R.drawable.ic_copy, "Copiar dirección") { copy(t.url) },
             Item(R.drawable.ic_trash, "Borrar cookies de este sitio", "Se cierra tu sesión") { clearCookies(t.url); toast("Cookies de $host borradas"); reloadTab() }))
+        sheet(look, Address.pretty(t.url), items)
     }
 
     private fun clearCookies(url: String) {

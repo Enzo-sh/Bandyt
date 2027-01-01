@@ -391,7 +391,22 @@ def publicada(tmp):
     return todo
 
 
+def limpiar_acceso():
+    """Las versiones hasta la 1.5 escribían un lema en el acceso del menú de aplicaciones."""
+    ruta = os.path.expanduser('~/.local/share/applications/bandyt.desktop')
+    try:
+        with open(ruta, encoding='utf-8') as f:
+            texto = f.read()
+        nuevo = texto.replace('Comment=Navega más, con menos', 'Comment=Navegador web')
+        if nuevo != texto:
+            with open(ruta, 'w', encoding='utf-8') as f:
+                f.write(nuevo)
+    except OSError:
+        pass
+
+
 def buscar(actual):
+    limpiar_acceso()
     with tempfile.TemporaryDirectory(prefix='bandyt-') as tmp:
         linux = publicada(tmp)['linux']
         decir('nueva ' + linux['version'] if numero(linux['version']) > numero(actual) else 'sin-cambios')

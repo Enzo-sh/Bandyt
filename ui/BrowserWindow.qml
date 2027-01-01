@@ -118,6 +118,7 @@ Window {
     }
     function focusAddress() { navBar.focusAddress() }
     function focusPage() { if (web) web.forceActiveFocus(); else if (content) content.forceActiveFocus() }
+    function openTranslate() { if (web) navBar.openTranslate() }
     function toast(text, action, callback) { toasts.show(text, action || "", callback || null) }
     function zoom(step) {
         if (!web) return

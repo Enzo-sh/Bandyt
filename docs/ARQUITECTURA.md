@@ -18,7 +18,7 @@ La interfaz es QML nativo y se dibuja en la misma escena que la página. No hay 
 ui/            Interfaz (QML)
   engine/      Única parte de la interfaz que toca QtWebEngine
 src/app/       Arranque, instancia única, iconos
-src/engine/    Perfiles, permisos, descargas, extensiones, filtros y sitios peligrosos
+src/engine/    Perfiles, permisos, descargas, extensiones, anuncios, traducción y sitios peligrosos
 src/assistant/ Quickzap: encendido, conversación, correcciones y descarga del modelo
 src/platform/  Fondo translúcido, memoria y CPU, placa de video, llavero, actualizador
 src/core/      Pestañas, sesión, historial, marcadores, contraseñas, ajustes, direcciones
@@ -37,6 +37,8 @@ scripts/       Instalación y armado del motor
 - **Ventanas privadas** con un perfil en memoria que se destruye al cerrar la última. No heredan permisos guardados.
 - **Permisos.** Se pregunta siempre, y las decisiones se ven y se cambian en Ajustes. Por defecto nada queda concedido.
 - **Extensiones.** El motor las instala siempre en una carpeta nueva y las carga apagadas en cada inicio. Bandyt les pone la clave del autor, que fija su identificador, las actualiza en su misma carpeta y recuerda cuáles apagaste.
+- **Anuncios.** `AdFilter` compila las listas a tablas ordenadas, fuera del hilo de la interfaz, y no cambia más. `RequestFilter` lo consulta en cada pedido. `assets/scripts/pagina.js` manda las clases e ids que usa la página y recibe solo los que hay que ocultar: los 13.000 selectores genéricos nunca llegan al sitio.
+- **Traducción.** `assets/scripts/traducir.js` parte la página en frases y las pide cuando están cerca de verse. `Translator` las traduce en una página sin ventana, con su propio perfil en memoria y un esquema (`bandyt-traductor:`) que ningún sitio puede abrir. Cada modelo se compara con la huella que publica Mozilla.
 - **Placa de video.** Con una dedicada se dibuja en la placa y se usa más memoria de video. Si Bandyt se cae en los primeros 15 segundos, la vez siguiente abre en modo compatible.
 - **Sandbox obligatorio.** Bandyt nunca lo desactiva. Si el sistema lo impide, el instalador explica cómo autorizarlo.
 - **Identificación.** Se quita `QtWebEngine` del agente de usuario, porque muchos sitios rechazan navegadores que no reconocen. La excepción son `accounts.google.com` y `accounts.youtube.com`: comparan esa identificación con otras señales y rechazan a quien dice ser Chrome sin serlo, así que ahí va la real, por red y en JavaScript. Tras una redirección el motor no deja cambiarla, y por eso Bandyt vuelve a entrar directo.
@@ -54,4 +56,4 @@ cmake --build obra
 ctest --test-dir obra
 ```
 
-Pruebas de interfaz (X11, con `xdotool`): `tests/e2e/prueba.py`, `tests/e2e/funciones.py`, `tests/e2e/memoria.py`, `tests/e2e/buscador.py`, `tests/e2e/novedades.py` y `tests/e2e/estabilidad.py`; el sitio de prueba es `tests/e2e/sitio.py`.
+Pruebas de interfaz (X11, con `xdotool`): `tests/e2e/prueba.py`, `tests/e2e/funciones.py`, `tests/e2e/memoria.py`, `tests/e2e/buscador.py`, `tests/e2e/novedades.py`, `tests/e2e/anuncios.py`, `tests/e2e/traduccion.py` y `tests/e2e/estabilidad.py`; el sitio de prueba es `tests/e2e/sitio.py`.

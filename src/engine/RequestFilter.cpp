@@ -1,26 +1,25 @@
 #include "RequestFilter.h"
+#include "AdBlocker.h"
 #include "ThreatList.h"
-#include <QFile>
 
-RequestFilter::RequestFilter(const QString &listPath, QObject *parent) : QWebEngineUrlRequestInterceptor(parent)
-{
-    QFile f(listPath);
-    if (f.open(QIODevice::ReadOnly))
-        for (const QByteArray &line : f.readAll().split('\n'))
-            if (const QByteArray t = line.trimmed(); !t.isEmpty() && !t.startsWith('#'))
-                m_hosts.insert(QString::fromLatin1(t));
-}
+RequestFilter::RequestFilter(AdBlocker *ads, QObject *parent) : QWebEngineUrlRequestInterceptor(parent), m_ads(ads) {}
 
-bool RequestFilter::covers(const QSet<QString> &set, const QString &host)
+static quint16 kindOf(QWebEngineUrlRequestInfo::ResourceType t)
 {
-    // "a.b.ejemplo.com" coincide con "ejemplo.com".
-    for (qsizetype from = 0; from >= 0;) {
-        if (set.contains(host.mid(from)))
-            return true;
-        const qsizetype dot = host.indexOf('.', from);
-        from = dot < 0 ? -1 : dot + 1;
+    using I = QWebEngineUrlRequestInfo;
+    switch (t) {
+    case I::ResourceTypeScript: case I::ResourceTypeWorker: case I::ResourceTypeSharedWorker: case I::ResourceTypeServiceWorker: return AdFilter::Script;
+    case I::ResourceTypeImage: case I::ResourceTypeFavicon: return AdFilter::Image;
+    case I::ResourceTypeStylesheet: return AdFilter::Style;
+    case I::ResourceTypeXhr: return AdFilter::Xhr;
+    case I::ResourceTypeSubFrame: return AdFilter::Frame;
+    case I::ResourceTypeFontResource: return AdFilter::Font;
+    case I::ResourceTypeMedia: return AdFilter::Media;
+    case I::ResourceTypeWebSocket: return AdFilter::Socket;
+    case I::ResourceTypePing: return AdFilter::Ping;
+    case I::ResourceTypeObject: case I::ResourceTypePluginResource: return AdFilter::Object;
+    default: return AdFilter::Other;
     }
-    return false;
 }
 
 bool RequestFilter::sameSite(const QString &a, const QString &b)
@@ -42,20 +41,26 @@ bool RequestFilter::needsRealAgent(const QString &host)
 
 void RequestFilter::interceptRequest(QWebEngineUrlRequestInfo &info)
 {
-    if (!m_realAgent.isEmpty() && needsRealAgent(info.requestUrl().host()))
+    const QString host = info.requestUrl().host();
+    if (!m_realAgent.isEmpty() && needsRealAgent(host))
         info.setHttpHeader("User-Agent", m_realAgent);
     // La página principal la frena la interfaz, con una explicación.
-    if (info.resourceType() == QWebEngineUrlRequestInfo::ResourceTypeMainFrame)
+    if (info.resourceType() == QWebEngineUrlRequestInfo::ResourceTypeMainFrame) {
+        m_perPage.remove(host);
         return;
-    const QString host = info.requestUrl().host();
+    }
     if (m_threats && m_threats->matches(host))
         return info.block(true);
-    if (!m_enabled)
-        return;
+    const auto filter = m_ads->filter();
     const QString page = info.firstPartyUrl().host();
-    if (host.isEmpty() || page.isEmpty() || !covers(m_hosts, host) || sameSite(host, page) || covers(m_exceptions, page))
+    if (!filter || host.isEmpty() || page.isEmpty() || m_ads->excepted(page))
+        return;
+    const QByteArray url = info.requestUrl().toEncoded(QUrl::RemoveFragment).toLower(), from = page.toUtf8();
+    if (!filter->blocks(url, host.toUtf8(), from, kindOf(info.resourceType()), !sameSite(host, page))
+        || m_ads->page(info.firstPartyUrl().toEncoded().toLower(), from).allow)
         return;
     info.block(true);
     ++m_blocked;
+    ++m_perPage[page];
     emit blockedChanged();
 }

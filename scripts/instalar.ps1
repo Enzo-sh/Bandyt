@@ -34,6 +34,6 @@ Paso '4/4 Creando el acceso directo'
 $acceso = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'Bandyt.lnk'))
 $acceso.TargetPath = Join-Path $motor 'Library\bin\Bandyt.exe'
 $acceso.WorkingDirectory = Join-Path $motor 'Library\bin'
-$acceso.Description = 'Navega más, con menos'
+$acceso.Description = 'Navegador web'
 $acceso.Save()
 Write-Host "`nListo. Buscá Bandyt en el menú Inicio." -ForegroundColor Green

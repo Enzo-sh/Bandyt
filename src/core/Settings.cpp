@@ -48,6 +48,13 @@ const QVariantMap &Settings::defaults()
         // Privacidad
         {"blockTrackers", true},
         {"filterExceptions", QStringList{}},
+        {"blockLists", QStringList{"anuncios", "rastreo", "espanol"}},
+        {"hideAds", true},              // ocultar los huecos y anuncios propios del sitio
+        {"ownFilters", ""},             // reglas propias, sintaxis de Adblock Plus
+        // Traducción
+        {"translateOffer", true},
+        {"translateTo", ""},            // vacío: el idioma del sistema
+        {"translateAlways", QStringList{}},
         {"thirdPartyCookies", true},
         {"rememberHistory", true},
         // Contraseñas y actualizaciones

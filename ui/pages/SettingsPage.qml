@@ -12,7 +12,7 @@ Rectangle {
     readonly property var sections: [
         { id: "apariencia", name: "Apariencia", icon: "palette" }, { id: "inicio", name: "Inicio", icon: "home" },
         { id: "busqueda", name: "Búsqueda", icon: "search" }, { id: "rendimiento", name: "Rendimiento", icon: "gauge" },
-        { id: "seguridad", name: "Seguridad", icon: "lock" }, { id: "privacidad", name: "Privacidad y permisos", icon: "shield" }, { id: "descargas", name: "Descargas", icon: "download" },
+        { id: "seguridad", name: "Seguridad", icon: "lock" }, { id: "anuncios", name: "Anuncios", icon: "shield" }, { id: "traduccion", name: "Traducción", icon: "translate" }, { id: "privacidad", name: "Privacidad y permisos", icon: "eye" }, { id: "descargas", name: "Descargas", icon: "download" },
         { id: "atajos", name: "Atajos de teclado", icon: "keyboard" }, { id: "acerca", name: "Acerca de Bandyt", icon: "raccoon" }
     ]
     readonly property bool wide: width > 760
@@ -75,7 +75,7 @@ Rectangle {
             id: body
             y: 34
             width: Math.min(view.width - 40, 660)
-            sourceComponent: ({ apariencia: looks, inicio: start, busqueda: search, rendimiento: performance, seguridad: security, privacidad: privacy, descargas: downloads, atajos: shortcuts, acerca: about })[page.shown] || looks
+            sourceComponent: ({ apariencia: looks, inicio: start, busqueda: search, rendimiento: performance, seguridad: security, anuncios: ads, traduccion: translation, privacidad: privacy, descargas: downloads, atajos: shortcuts, acerca: about })[page.shown] || looks
         }
     }
     Rectangle {
@@ -173,9 +173,77 @@ Rectangle {
         Check { key: "siteIsolation"; restart: true; label: "Aislar cada sitio en su proceso"; note: "Impide que una página lea datos de otra. Usa algo más de memoria en páginas con contenido incrustado" }
         Option { label: "DNS seguro"; note: "Cifra la consulta de cada dirección. El servicio que elijas ve qué dominios visitás, en lugar de tu proveedor"; DropDown { width: 170; options: [{ value: "system", text: "El del sistema" }, { value: "quad9", text: "Quad9" }, { value: "cloudflare", text: "Cloudflare" }, { value: "google", text: "Google" }]; value: Settings.secureDns; onPicked: v => Settings.secureDns = v } }
     } }
+    Component { id: ads; Column {
+        id: adSet
+        function lists(name, on) { Settings.blockLists = on ? Settings.blockLists.concat([name]) : Settings.blockLists.filter(l => l !== name) }
+        function addSite() {
+            const host = Urls.prettyHost(Urls.resolve(site.text.trim()))
+            if (site.text.trim() === "" || host.indexOf(".") < 0) return
+            if (!Engine.isExcepted(host)) Settings.filterExceptions = Settings.filterExceptions.concat([host])
+            site.text = ""
+        }
+        component List: Option {
+            id: entry
+            property string name
+            enabled: Settings.blockTrackers; opacity: enabled ? 1 : 0.4
+            Toggle { text: entry.label; checked: Settings.blockLists.indexOf(entry.name) >= 0; onToggled: adSet.lists(entry.name, checked) }
+        }
+        Check { key: "blockTrackers"; label: "Bloquear anuncios y rastreadores"; note: Engine.filter.blocked + " pedidos bloqueados desde que abriste Bandyt. Lo bloqueado no se descarga" }
+        Check { key: "hideAds"; enabled: Settings.blockTrackers; opacity: enabled ? 1 : 0.4; label: "Ocultar los espacios que dejan"; note: "También los anuncios que vienen dentro de la propia página" }
+        Heading { text: "Sitios donde no se bloquea" }
+        Option { label: "Agregar un sitio"; note: "También podés hacerlo desde el candado, al lado de la dirección"
+            Row { spacing: 8
+                Field { id: site; width: 200; placeholderText: "ejemplo.com"; onAccepted: adSet.addSite() }
+                PushButton { text: "Agregar"; enabled: site.text.trim() !== ""; onClicked: adSet.addSite() } } }
+        Item { width: parent.width; height: sites.height + 22; visible: Settings.filterExceptions.length > 0
+            Flow { id: sites; y: 11; width: parent.width; spacing: 6; Repeater { model: Settings.filterExceptions; PushButton { required property string modelData; implicitHeight: 28; text: modelData; iconName: "close"; Accessible.name: "Quitar " + modelData; onClicked: { const m = modelData; Settings.filterExceptions = Settings.filterExceptions.filter(s => s !== m) } } } } }
+        Heading { text: "Listas" }
+        List { name: "anuncios"; label: "Anuncios"; note: "EasyList" }
+        List { name: "rastreo"; label: "Rastreadores"; note: "EasyPrivacy" }
+        List { name: "espanol"; label: "Sitios en español"; note: "EasyList Spanish" }
+        Option { label: "Estado"; note: Engine.ads.status; PushButton { text: "Actualizar"; enabled: Settings.blockTrackers; onClicked: Engine.ads.update() } }
+        Heading { text: "Reglas propias" }
+        Label { width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 5; lineHeight: 1.25; color: Theme.textSoft; font.pixelSize: Theme.fontS; bottomPadding: 10
+            text: "Una por línea, como en Adblock Plus. ||sitio.com^ bloquea un dominio, sitio.com##.banner oculta un elemento y @@||sitio.com^ lo permite. Con clic derecho en una página, “Ocultar este elemento” las escribe por vos." }
+        Rectangle {
+            width: parent.width; height: 150; radius: Theme.radiusS; color: Theme.field
+            border.width: own.activeFocus ? 2 : 1; border.color: own.activeFocus ? Theme.accent : Theme.line
+            Flickable {
+                id: ownView
+                anchors { fill: parent; margins: 4 }
+                clip: true
+                contentHeight: own.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                T.ScrollBar.vertical: Scroller {}
+                T.TextArea.flickable: T.TextArea {
+                    id: own
+                    padding: 8; wrapMode: TextEdit.NoWrap; selectByMouse: true
+                    color: Theme.text; selectionColor: Theme.accent; selectedTextColor: Theme.accentText
+                    font.family: "monospace"; font.pixelSize: Theme.fontS
+                    text: Settings.ownFilters
+                    Accessible.name: "Reglas propias"
+                }
+            }
+        }
+        Item { width: parent.width; height: 54
+            PushButton { y: 12; text: "Guardar reglas"; primary: enabled; enabled: own.text !== Settings.ownFilters; onClicked: { Settings.ownFilters = own.text; page.browser.toast("Reglas guardadas. Valen desde la próxima página") } } }
+    } }
+    Component { id: translation; Column {
+        id: trans
+        property int revision: 0
+        Option { label: "Traducir al"; DropDown { width: 200; options: [{ value: "", text: "Idioma del sistema" }].concat(Engine.translator.languages); value: Settings.translateTo; onPicked: v => Settings.translateTo = v } }
+        Check { key: "translateOffer"; label: "Ofrecer traducir"; note: "Aparece un botón en la barra de direcciones cuando la página está en otro idioma" }
+        Item { width: parent.width; height: langs.height + 52; visible: Settings.translateAlways.length > 0
+            Label { y: 12; text: "Siempre se traduce" }
+            Flow { id: langs; y: 40; width: parent.width; spacing: 6; Repeater { model: Settings.translateAlways; PushButton { required property string modelData; implicitHeight: 28; text: Engine.translator.name(modelData); iconName: "close"; onClicked: { const m = modelData; Settings.translateAlways = Settings.translateAlways.filter(s => s !== m) } } } } }
+        Option { label: "Idiomas descargados"; readonly property real mb: { trans.revision; return Engine.translator.diskMb() }
+            note: mb < 1 ? "Ninguno. Se descargan la primera vez que traducís, unos 25 MB por idioma" : Math.round(mb) + " MB en tu equipo"
+            PushButton { visible: parent.parent.mb >= 1; text: "Borrar"; onClicked: { Engine.translator.removeModels(); trans.revision++ } } }
+        Label { width: parent.width; topPadding: 16; wrapMode: Text.Wrap; maximumLineCount: 4; lineHeight: 1.3; color: Theme.textSoft; font.pixelSize: Theme.fontS
+            text: "La traducción se hace en tu equipo con los modelos de Firefox. El texto de las páginas no sale de acá." }
+    } }
     Component { id: privacy; Column {
         id: priv
-        Check { key: "blockTrackers"; label: "Bloquear publicidad y rastreadores conocidos"; note: "Se bloquean " + Engine.filter.blocked + " pedidos desde que abriste Bandyt. Si un sitio falla, desactivalo solo ahí desde el candado" }
         Check { key: "thirdPartyCookies"; label: "Permitir cookies de terceros"; note: "Sin ellas algunos inicios de sesión y contenidos incrustados fallan" }
         Check { key: "rememberHistory"; label: "Guardar el historial" }
         Option { label: "Contraseñas"; note: "Cifradas con una clave que guarda el llavero de tu sistema"; PushButton { text: "Administrar"; iconName: "key"; onClicked: page.browser.openInternal("bandyt:claves") } }
@@ -215,7 +283,7 @@ Rectangle {
         Repeater {
             model: [["Pestaña nueva", "Ctrl+T"], ["Cerrar pestaña", "Ctrl+W"], ["Reabrir pestaña cerrada", "Ctrl+Mayús+T"], ["Pestaña siguiente o anterior", "Ctrl+Tab, Ctrl+Mayús+Tab"], ["Ir a la pestaña 1 a 8, o a la última", "Ctrl+1 a Ctrl+8, Ctrl+9"], ["Mover la pestaña", "Ctrl+Mayús+Av Pág, Re Pág"],
                     ["Ventana nueva", "Ctrl+N"], ["Ventana privada", "Ctrl+Mayús+N"], ["Barra de direcciones", "Ctrl+L"], ["Abrir lo escrito en otra pestaña", "Alt+Enter"], ["Atrás y adelante", "Alt+←, Alt+→"], ["Recargar", "Ctrl+R"], ["Recargar sin caché", "Ctrl+Mayús+R"], ["Inicio", "Alt+Inicio"],
-                    ["Quickzap", "Alt+Q"], ["Buscar en la página", "Ctrl+F"], ["Acercar, alejar, 100 %", "Ctrl++, Ctrl+-, Ctrl+0"], ["Guardar o imprimir en PDF", "Ctrl+P"], ["Silenciar pestaña", "Ctrl+M"], ["Pantalla completa", "F11"], ["Herramientas de desarrollo", "F12"],
+                    ["Quickzap", "Alt+Q"], ["Buscar en la página", "Ctrl+F"], ["Traducir la página", "Ctrl+Mayús+L"], ["Acercar, alejar, 100 %", "Ctrl++, Ctrl+-, Ctrl+0"], ["Guardar o imprimir en PDF", "Ctrl+P"], ["Silenciar pestaña", "Ctrl+M"], ["Pantalla completa", "F11"], ["Herramientas de desarrollo", "F12"],
                     ["Guardar marcador", "Ctrl+D"], ["Barra de marcadores", "Ctrl+Mayús+B"], ["Marcadores", "Ctrl+Mayús+O"], ["Historial", "Ctrl+H"], ["Descargas", "Ctrl+J"], ["Rendimiento", "Mayús+Esc"], ["Ajustes", "Ctrl+,"], ["Menú", "Alt+F"], ["Salir", "Ctrl+Mayús+Q"]]
             Item { required property var modelData; width: parent ? parent.width : 0; height: 36
                 Label { text: parent.modelData[0]; height: 36 }

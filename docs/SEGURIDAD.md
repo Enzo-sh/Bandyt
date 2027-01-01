@@ -7,6 +7,8 @@ La base es la de Chromium: cada página corre en un proceso aislado, sin acceso 
 | Aislamiento por sitio | Un proceso por sitio, también en contenido incrustado | Sí |
 | Conexiones seguras | Entra por HTTPS y pide permiso si el sitio no lo admite. No se aplica a la red local | Sí |
 | Sitios peligrosos | URLhaus, OpenPhish y PhishTank, reunidas por el proyecto malware-filter. Se consultan en el equipo: no se envía ninguna dirección | Sí |
+| Anuncios y rastreadores | EasyList, EasyPrivacy y EasyList Spanish. Una regla solo puede bloquear u ocultar: no ejecuta código | Sí |
+| Traducción | En el equipo. Solo sale si elegís abrir la página en Google Traductor | Cuando la pedís |
 | Descargas riesgosas | Los programas quedan con otra extensión hasta que los confirmes | Sí |
 | Direcciones que imitan a otras | Si mezclan alfabetos se muestran en su forma técnica (`xn--`) | Siempre |
 | DNS cifrado | Quad9, Cloudflare o Google | No: cambia quién ve tus consultas |

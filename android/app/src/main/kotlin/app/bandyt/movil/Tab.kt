@@ -18,6 +18,8 @@ class Tab(var url: String = "", var title: String = "") {
     var upgrading = ""
     /** Dirección de la página visible. La leen los hilos del motor. */
     @Volatile var pageHost = ""
+    /** Pedidos bloqueados en la página visible. */
+    val blocked = java.util.concurrent.atomic.AtomicInteger()
     val isStart get() = url.isEmpty()
 }
 

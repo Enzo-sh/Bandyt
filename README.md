@@ -2,10 +2,11 @@
 
 # Bandyt
 
-Navegador web liviano para Linux y Android, con una IA local que aprende de lo que le corregís. **Navega más, con menos.**
+Navegador web liviano para Linux y Android, con una IA local que aprende de lo que le corregís.
 
 - **Liviano:** duerme las pestañas que no usás y la interfaz no abre procesos propios.
-- **Privado:** bloquea rastreadores, usa HTTPS primero y no envía estadísticas.
+- **Sin anuncios:** los bloquea en la red y en la página, con excepciones y reglas propias.
+- **Privado:** bloquea rastreadores, usa HTTPS primero, traduce páginas en tu equipo y no envía estadísticas.
 - **Con Quickzap:** responde sobre tus búsquedas y sobre la página abierta, con un modelo que corre en tu equipo.
 
 > **En desarrollo.** Puede tener errores. Quickzap puede cometer varios: verificá lo importante.
@@ -70,6 +71,8 @@ Borrá `~/.local/share/bandyt-app`, `~/.local/bin/bandyt` y `~/.local/share/appl
 ## Qué incluye
 
 - **Actualizaciones con un clic**, firmadas. El motor web se actualiza solo.
+- **Bloqueador de anuncios** con las listas EasyList, EasyPrivacy y EasyList Spanish, unas 140.000 reglas que se actualizan solas. Se apaga del todo o en un sitio, desde el candado. Con clic derecho, «Ocultar este elemento» saca lo que moleste.
+- **Traducción de páginas en tu equipo**, con los modelos de Firefox y 37 idiomas. Cada idioma se descarga una vez, unos 25 MB. El texto no se envía a nadie, salvo que elijas «Abrir en Google Traductor».
 - **Extensiones de Chrome** (Manifest V3), que se mantienen al día.
 - **Contraseñas cifradas**, con el llavero del sistema o con una clave maestra. Un archivo cifrado las lleva a otro equipo junto con los marcadores.
 - **Impresión** en papel o PDF, con selección de páginas, copias y doble faz.
@@ -79,6 +82,9 @@ Borrá `~/.local/share/bandyt-app`, `~/.local/bin/bandyt` y `~/.local/share/appl
 ## Limitaciones conocidas
 
 - **Acceso a Google:** funciona en Linux, pero Google decide qué navegadores acepta y puede cambiarlo. En Android suele bloquearlo: ahí está «Abrir en otro navegador».
+- **Anuncios:** los de video de YouTube y otros que vienen mezclados con el contenido pueden pasar. Las reglas que necesitan modificar el código de la página no se admiten.
+- **Traducción:** es automática y puede equivocarse. Mientras traduce usa unos 650 MB, que se liberan a los 30 segundos. Entre dos idiomas que no son inglés pasa por el inglés y pierde algo de calidad.
+- **Motor:** es Chromium 140 con correcciones de seguridad posteriores, la base que usa Qt. En páginas muy cargadas de código, un Chromium más nuevo es más rápido: está medido en [Rendimiento](docs/RENDIMIENTO.md).
 - **Video protegido:** no se probó con cada servicio, y la calidad puede quedar limitada.
 - **Extensiones:** algunas usan funciones de Chrome que el motor no tiene.
 - **Quickzap:** depende del modelo que uses. Aprende guardando lo que comprueba, no cambiando el modelo.
@@ -89,4 +95,4 @@ Borrá `~/.local/share/bandyt-app`, `~/.local/bin/bandyt` y `~/.local/share/appl
 
 ## Licencia
 
-[MIT](LICENSE). El motor es Qt WebEngine (LGPL v3), basado en Chromium, y se descarga aparte durante la instalación. La tipografía Onest usa la licencia OFL, incluida en `assets/fonts`. Quickzap tiene su [repositorio propio](https://github.com/Enzo-sh/Quickzap).
+[MIT](LICENSE). El motor es Qt WebEngine (LGPL v3), basado en Chromium, y se descarga aparte durante la instalación. El traductor es Bergamot (MPL 2.0) y las listas de anuncios son de EasyList (GPLv3 o CC BY-SA); los modelos y las listas se descargan de sus autores. La tipografía Onest usa la licencia OFL, incluida en `assets/fonts`. Quickzap tiene su [repositorio propio](https://github.com/Enzo-sh/Quickzap).

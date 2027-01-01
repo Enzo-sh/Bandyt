@@ -16,7 +16,19 @@ class Prefs(c: Context) {
     var textZoom: Int
         get() = p.getInt("texto", 100)
         set(v) = p.edit().putInt("texto", v).apply()
-    val blockTrackers get() = flag(BLOCK, true)
+    val blockAds get() = flag(BLOCK, true)
+    val hideAds get() = flag(HIDE, true)
+    /** Sitios donde no se bloquea. */
+    var exceptions: Set<String>
+        get() = p.getStringSet("sinBloqueo", emptySet())!!
+        set(v) = p.edit().putStringSet("sinBloqueo", HashSet(v)).apply()
+    var ownRules: String
+        get() = p.getString("reglasPropias", "")!!
+        set(v) = p.edit().putString("reglasPropias", v).apply()
+    /** Ya se avisó que traducir pasa por Google. */
+    var translateKnown: Boolean
+        get() = flag("traducirAviso", false)
+        set(v) = p.edit().putBoolean("traducirAviso", v).apply()
     val httpsFirst get() = flag(HTTPS, true)
     val thirdPartyCookies get() = flag(THIRD, false)
     val restoreTabs get() = flag(RESTORE, true)
@@ -27,6 +39,7 @@ class Prefs(c: Context) {
 
     companion object {
         const val BLOCK = "bloquear"
+        const val HIDE = "ocultar"
         const val HTTPS = "https"
         const val THIRD = "terceros"
         const val RESTORE = "restaurar"

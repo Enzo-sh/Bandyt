@@ -38,6 +38,12 @@ WebEngineView {
         id: bridge
         WebChannel.id: "bandyt"
         function formSeen(origin) { if (origin === Urls.origin(view.url)) view.loginFormSeen() }
+        // Guion de página (assets/scripts/pagina.js y traducir.js).
+        function hide(address, names, first) { return Engine.ads.hide(address, names, first) }
+        function holes(address, frames) { return Engine.ads.holes(address, frames) }
+        function language(address, code) { if (address === String(view.url)) view.languageSeen(code) }
+        function translate(run, ids, texts) { view.translateTexts(run, ids, texts) }
+        function translated(run, idle) { if (run === view.run) view.translating = !idle }
         function submitted(origin, user, password) {
             if (view.browser.isPrivate || !Settings.savePasswords || !password) return
             const kind = Vault.compare(origin, user, password)
@@ -61,8 +67,62 @@ WebEngineView {
         runJavaScript("globalThis.__bandytFill && globalThis.__bandytFill(..." + args + ")", WebEngineScript.ApplicationWorld)
     }
 
+    // ---- Traducción ----
+    property string language: ""       // idioma de la página
+    property var translation: null     // { from, to, host } mientras se muestra traducida
+    property var carried: null         // la anterior: al seguir en el mismo sitio, sigue traducido
+    property bool translating: false
+    property int run: 0
+    readonly property string translateTo: Settings.translateTo || Engine.translator.systemLanguage()
+    readonly property bool foreign: language !== "" && language !== translateTo && Engine.translator.name(language) !== ""
+    function languageSeen(code) {
+        language = ({ nb: "no", nn: "no", iw: "he", in: "id" })[code] || code
+        if (translation || !foreign) return
+        const same = carried && carried.host === Urls.host(url) && carried.from === language
+        if (same) translatePage(carried.from, carried.to)
+        else if (Settings.translateAlways.indexOf(language) >= 0 && Engine.translator.installed(language, translateTo)) translatePage(language, translateTo)
+    }
+    function translatePage(from, to) {
+        if (!from || from === to) return
+        if (translation) showOriginal()
+        run++
+        translation = { from: from, to: to, host: Urls.host(url) }
+        translating = true
+        runJavaScript(Engine.script("traducir") + "\n__bandytTr.start(" + run + ")", WebEngineScript.ApplicationWorld)
+    }
+    function translateTexts(ofRun, ids, texts) {
+        if (!translation || ofRun !== run) return
+        Engine.translator.translate("t" + tabId, translation.from, translation.to, texts, (out, error) => {
+            if (!view || !translation || ofRun !== run) return
+            if (error) { showOriginal(); return browser.toast(error) }
+            runJavaScript("__bandytTr.put(" + ofRun + "," + JSON.stringify(ids) + "," + JSON.stringify(out) + ")", WebEngineScript.ApplicationWorld)
+        })
+    }
+    function showOriginal() {
+        Engine.translator.cancel("t" + tabId)
+        runJavaScript("globalThis.__bandytTr && __bandytTr.restore()", WebEngineScript.ApplicationWorld)
+        translation = null
+        carried = null
+        translating = false
+    }
+
+    // Oculta para siempre, en este sitio, el elemento de un punto de la página.
+    function hideAt(x, y) {
+        runJavaScript(PageScripts.pick.replace("X,Y", Math.round(x / zoomFactor) + "," + Math.round(y / zoomFactor)), WebEngineScript.ApplicationWorld, selector => {
+            if (!selector) return browser.toast("Ese elemento no se puede ocultar")
+            const rule = Urls.host(url).replace(/^www\./, "") + "##" + selector, before = Settings.ownFilters
+            Settings.ownFilters = before + (before && !before.endsWith("\n") ? "\n" : "") + rule
+            runJavaScript("__bandytPage.hide([" + JSON.stringify(selector) + "])", WebEngineScript.ApplicationWorld)
+            browser.toast("Oculto en este sitio", "Deshacer", () => { Settings.ownFilters = Settings.ownFilters.split("\n").filter(l => l !== rule).join("\n"); view.reload() })
+        })
+    }
+
     profile: browser.profile
     userScripts.collection: [{
+        name: "bandyt-pagina", injectionPoint: WebEngineScript.DocumentCreation,
+        worldId: WebEngineScript.ApplicationWorld, runsOnSubFrames: false,
+        sourceUrl: "qrc:/bandyt/scripts/pagina.js"
+    }, {
         name: "bandyt-contrasenas", injectionPoint: WebEngineScript.DocumentReady,
         worldId: WebEngineScript.ApplicationWorld, runsOnSubFrames: false,
         sourceUrl: "qrc:/bandyt/scripts/contrasenas.js"
@@ -120,7 +180,10 @@ WebEngineView {
         tabs.set(tabId, "life", 1)
     }
 
-    Component.onDestruction: if (devTools) devTools.close()
+    Component.onDestruction: {
+        Engine.translator.cancel("t" + tabId)
+        if (devTools) devTools.close()
+    }
 
     // ---------- Estado hacia el modelo ----------
     onUrlChanged: {
@@ -164,6 +227,8 @@ WebEngineView {
         case WebEngineView.LoadStartedStatus:
             if (!pendingCertificate) failure = null
             permissionQueue = []
+            if (translation) { carried = translation; translation = null; translating = false; Engine.translator.cancel("t" + tabId) }
+            language = ""
             loginForm = false
             logins = []
             dirty = false

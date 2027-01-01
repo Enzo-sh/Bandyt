@@ -26,6 +26,7 @@ Panel {
     }
     MenuEntry { width: parent.width; visible: Settings.assistant && Assistant.available; iconName: "zap"; text: "Quickzap"; shortcutText: "Alt+Q"; onChosen: menu.browser.toggleAssistant() }
     MenuEntry { width: parent.width; iconName: "search"; text: "Buscar en la página"; shortcutText: "Ctrl+F"; enabled: menu.hasPage; onChosen: menu.browser.openFind() }
+    MenuEntry { width: parent.width; iconName: "translate"; text: "Traducir página"; shortcutText: "Ctrl+Mayús+L"; enabled: menu.hasPage; onChosen: menu.browser.openTranslate() }
     MenuEntry { width: parent.width; iconName: "print"; text: "Imprimir"; shortcutText: "Ctrl+P"; enabled: menu.hasPage; onChosen: menu.browser.savePdf() }
     MenuEntry { width: parent.width; iconName: "code"; text: "Herramientas de desarrollo"; shortcutText: "F12"; enabled: menu.hasPage; onChosen: menu.browser.openDevTools() }
     MenuLine {}
@@ -34,6 +35,7 @@ Panel {
     MenuEntry { width: parent.width; iconName: "download"; text: "Descargas"; shortcutText: "Ctrl+J"; onChosen: menu.browser.openInternal("bandyt:descargas") }
     MenuEntry { width: parent.width; iconName: "key"; text: "Contraseñas"; onChosen: menu.browser.openInternal("bandyt:claves") }
     MenuEntry { width: parent.width; iconName: "puzzle"; text: "Extensiones"; onChosen: menu.browser.openInternal("bandyt:extensiones") }
+    MenuEntry { width: parent.width; iconName: "shield"; text: "Bloqueador de anuncios"; onChosen: menu.browser.openInternal("bandyt:ajustes/anuncios") }
     MenuEntry { width: parent.width; iconName: "gauge"; text: "Rendimiento"; shortcutText: "Mayús+Esc"; onChosen: menu.browser.openInternal("bandyt:rendimiento") }
     MenuLine {}
     MenuEntry { width: parent.width; iconName: "settings"; text: "Ajustes"; shortcutText: "Ctrl+,"; onChosen: menu.browser.openInternal("bandyt:ajustes") }

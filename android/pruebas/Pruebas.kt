@@ -1,9 +1,35 @@
 import app.bandyt.movil.Address
+import app.bandyt.movil.Rules
 
 var bad = 0
 fun same(got: Any?, want: Any?) { if (got != want) { bad++; println("FALLA: $got en lugar de $want") } }
 
+fun reglas() {
+    val r = Rules(listOf("! nota\n||ads.com^\n||mide.net^\$third-party\n/banner/*/aviso.\$image\n|https://x.org/a|\n||cdn.com/ad^\$script,domain=diario.com|~foro.diario.com\n@@||ads.com/vital.js\n@@||amigo.com^\$document\n" +
+        "##.ad-box\n##div[data-ad]\ndiario.com##.propio\n~blog.com##.resto > a\nlibre.com#@#.ad-box\n@@||quieto.com^\$generichide\na.com#?#.x:-abp-has(b)\n||malo.com^\$redirect=x\n"))
+    fun b(u: String, page: String = "sitio.com", t: Int = Rules.SCRIPT) = r.blocks(u, page, t)
+    same(b("https://x.ads.com/a.js"), true); same(b("https://noads.com/a.js"), false); same(b("https://ads.com/vital.js"), false)
+    same(b("https://mide.net/a.js"), true); same(b("https://mide.net/a.js", "www.mide.net"), false)
+    same(b("https://s.com/banner/9/aviso.gif", t = Rules.IMAGE), true); same(b("https://s.com/banner/9/aviso.gif"), false)
+    same(b("https://x.org/a"), true); same(b("https://x.org/ab"), false)
+    same(b("https://cdn.com/ad?x", "diario.com"), true); same(b("https://cdn.com/ad?x", "foro.diario.com"), false); same(b("https://cdn.com/ad?x"), false); same(b("https://cdn.com/adorno", "diario.com"), false)
+    same(b("https://malo.com/"), false)
+    fun p(u: String) = r.page(u)
+    same(p("https://amigo.com/").allow, true); same(p("https://otro.com/").allow, false)
+    same(r.selectors("www.diario.com", p("https://www.diario.com/")), listOf("div[data-ad]", ".resto > a", ".propio"))
+    same(r.selectors("blog.com", p("https://blog.com/")), listOf("div[data-ad]")); same(r.selectors("quieto.com", p("https://quieto.com/")), emptyList<String>())
+    same(r.present(listOf(".ad-box", ".nota"), "diario.com", p("https://diario.com/")), listOf(".ad-box")); same(r.present(listOf(".ad-box"), "libre.com", p("https://libre.com/")), emptyList<String>())
+    same(Address.translated("https://a.com/x?b=1", "es"), "https://translate.google.com/translate?sl=auto&tl=es&u=https%3A%2F%2Fa.com%2Fx%3Fb%3D1"); same(Address.translated("http://192.168.0.1/", "es"), null)
+    val real = System.getenv("LISTAS")?.split(' ')?.map { java.io.File(it).readText() } ?: return
+    val t = System.nanoTime(); val full = Rules(real); println("${full.count} reglas en ${(System.nanoTime() - t) / 1000000} ms")
+    for (u in listOf("https://securepubads.g.doubleclick.net/tag/js/gpt.js", "https://www.google-analytics.com/analytics.js", "https://connect.facebook.net/en_us/fbevents.js")) same(full.blocks(u, "infobae.com", Rules.SCRIPT), true)
+    for (u in listOf("https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.js", "https://www.youtube.com/s/player/abc/base.js", "https://accounts.google.com/gsi/client")) same(full.blocks(u, "infobae.com", Rules.SCRIPT or Rules.XHR), false)
+    val q = System.nanoTime(); repeat(20000) { full.blocks("https://cdn.ejemplo$it.com/assets/js/main.${it * 7919}.chunk.js?v=1.2&lang=es", "ejemplo.com", Rules.SCRIPT) }; println("${(System.nanoTime() - q) / 20000000.0} us por pedido")
+    System.gc(); println("${(Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1048576} MB en uso"); same(full.count > 100000, true)
+}
+
 fun main() {
+    reglas()
     same(Address.parse("github.com/a?b=1"), "https://github.com/a?b=1")
     same(Address.parse("http://x.org"), "http://x.org")
     same(Address.parse("192.168.0.1:8080/x"), "http://192.168.0.1:8080/x")

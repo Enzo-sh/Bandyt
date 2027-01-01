@@ -5,6 +5,7 @@
 #include "RequestFilter.h"
 #include "Settings.h"
 #include "TabModel.h"
+#include <QFile>
 #include <QLocale>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -37,6 +38,7 @@ void Engine::configureBeforeStart(const Settings &s, const QStringList &graphics
     flags << "--disable-background-networking" << "--disable-component-update" << "--disable-domain-reliability"
           << "--no-pings";
     qputenv("QTWEBENGINE_CHROMIUM_FLAGS", flags.join(' ').trimmed());
+    Translator::registerScheme();
 }
 
 // La carpeta se fija al crear el perfil. Cambiarla después reemplaza las preferencias
@@ -64,14 +66,15 @@ QQuickWebEngineProfile *Engine::createProfile(const QString &storage, const QStr
 
 Engine::Engine(const Parts &parts, const QString &dataDir, const QString &cacheDir, QObject *parent)
     : QObject(parent), m_p(parts), m_profile(createProfile(dataDir + "/web", cacheDir + "/web")),
-      m_filter(new RequestFilter(":/bandyt/filters/rastreadores.txt", this))
+      m_ads(new AdBlocker(dataDir, ":/bandyt/filters/rastreadores.txt", this)), m_filter(new RequestFilter(m_ads, this))
 {
     m_threats = new ThreatList(dataDir, this);
+    m_translator = new Translator(dataDir, this);
     m_filter->setThreats(m_threats);
     setup(m_profile, false);
     m_extensions = new ExtensionStore(m_profile->extensionManager(), cacheDir, dataDir + "/extensiones-apagadas.json", this);
     m_p.permissions->setProfile(m_profile);
-    for (const char *key : {"autoUpdate", "safeBrowsing", "secureDns", "blockTrackers", "filterExceptions", "cacheLimitMb"})
+    for (const char *key : {"autoUpdate", "safeBrowsing", "secureDns", "filterExceptions", "hideAds", "blockLists", "ownFilters", "blockTrackers", "cacheLimitMb"})
         applySetting(key);
     connect(m_p.settings, &Settings::changed, this, &Engine::applySetting);
 }
@@ -130,9 +133,15 @@ void Engine::applySetting(const QString &key)
         }
         QWebEngineGlobalSettings::setDnsMode(mode);
     } else if (key == "blockTrackers")
-        m_filter->setEnabled(m_p.settings->get(key).toBool());
+        m_ads->setEnabled(m_p.settings->get(key).toBool());
     else if (key == "filterExceptions")
-        m_filter->setExceptions(m_p.settings->get(key).toStringList());
+        m_ads->setExceptions(m_p.settings->get(key).toStringList());
+    else if (key == "hideAds")
+        m_ads->setHiding(m_p.settings->get(key).toBool());
+    else if (key == "blockLists")
+        m_ads->setLists(m_p.settings->get(key).toStringList());
+    else if (key == "ownFilters")
+        m_ads->setOwnRules(m_p.settings->get(key).toString());
     else if (key == "cacheLimitMb")
         m_profile->setHttpCacheMaximumSize(m_p.settings->get(key).toInt() * 1024 * 1024);
 }
@@ -162,15 +171,11 @@ void Engine::releasePrivate()
 void Engine::clearCookies() { m_profile->cookieStore()->deleteAllCookies(); }
 void Engine::clearCache() { m_profile->clearHttpCache(); }
 
-bool Engine::isExcepted(const QString &host) const
-{
-    return m_p.settings->get("filterExceptions").toStringList().contains(host);
-}
-
 void Engine::setExcepted(const QString &host, bool excepted)
 {
+    // Al quitarla se saca también la de un dominio superior, que alcanza a este.
     QStringList list = m_p.settings->get("filterExceptions").toStringList();
-    list.removeAll(host);
+    list.removeIf([&](const QString &e) { return host == e || host.endsWith('.' + e); });
     if (excepted && !host.isEmpty())
         list << host;
     m_p.settings->set("filterExceptions", list);
@@ -188,6 +193,12 @@ QVariantList Engine::planSuspension(TabModel *tabs) const
     for (const auto &a : tabs->planSuspension(TabModel::clockMs(), r))
         out << QVariantMap{{"id", a.id}, {"life", int(a.target)}};
     return out;
+}
+
+QString Engine::script(const QString &name) const
+{
+    QFile f(":/bandyt/scripts/" + name + ".js");
+    return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
 }
 
 QString Engine::chromiumVersion() const { return qWebEngineChromiumVersion(); }

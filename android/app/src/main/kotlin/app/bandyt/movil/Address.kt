@@ -58,6 +58,13 @@ object Address {
         return p[0] == 10 || p[0] == 127 || (p[0] == 192 && p[1] == 168) || (p[0] == 172 && p[1] in 16..31) || (p[0] == 169 && p[1] == 254)
     }
 
+    /** La misma página traducida por Google, o null si no se puede: red local, o ya es una traducción. */
+    fun translated(url: String, to: String): String? {
+        val host = host(url)
+        if (!url.startsWith("http") || isLocal(host) || host.endsWith(".translate.goog") || host == "translate.google.com") return null
+        return "https://translate.google.com/translate?sl=auto&tl=" + to + "&u=" + URLEncoder.encode(url, "UTF-8")
+    }
+
     /** Google no deja iniciar sesión desde el componente web de Android. */
     fun isGoogleLogin(url: String) = host(url).let { it == "accounts.google.com" || it == "accounts.youtube.com" }
 

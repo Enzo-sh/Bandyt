@@ -11,7 +11,9 @@
 #include "Database.h"
 #include "DownloadManager.h"
 #include "HistoryStore.h"
+#include "AdBlocker.h"
 #include "RequestFilter.h"
+#include "Translator.h"
 #include "SessionStore.h"
 #include "Settings.h"
 #include "SuggestionModel.h"
@@ -19,6 +21,9 @@
 #include "TileModel.h"
 #include "UrlTools.h"
 #include <QDateTime>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -239,17 +244,67 @@ private slots:
 
     void filter()
     {
-        QFile f(path("lista.txt"));
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write("# nota\ndoubleclick.net\n");
-        f.close();
-        RequestFilter r(f.fileName());
-        QCOMPARE(r.rules(), 1);
-        QVERIFY(r.matches("ads.g.doubleclick.net"));
-        QVERIFY(r.matches("doubleclick.net"));
-        QVERIFY(!r.matches("nodoubleclick.net"));
         QVERIFY(RequestFilter::sameSite("cdn.diario.com.ar", "www.diario.com.ar"));
         QVERIFY(!RequestFilter::sameSite("otro.com.ar", "diario.com.ar"));
+        const auto f = AdFilter::compile({
+            "! nota\n||ads.com^\n||mide.net^$third-party\n/banner/*/aviso.$image\n|https://x.org/a|\n||cdn.com/ad^$script,domain=diario.com|~foro.diario.com\n"
+            "@@||ads.com/vital.js\n@@||amigo.com^$document\n##.ad-box\n##div[data-ad]\ndiario.com##.propio\n~blog.com##.resto > a\nlibre.com#@#.ad-box\n"
+            "@@||quieto.com^$generichide\na.com#?#.x:-abp-has(b)\n||malo.com^$redirect=x\na.com##.x{color:red}\n"});
+        const auto b = [&](const QByteArray &url, const QByteArray &page = "sitio.com", quint16 type = AdFilter::Script) {
+            const QByteArray h = AdBlocker::hostOf(url);
+            return f->blocks(url, h, page, type, !RequestFilter::sameSite(h, page));
+        };
+        QVERIFY(b("https://x.ads.com/a.js"));
+        QVERIFY(!b("https://noads.com/a.js"));
+        QVERIFY(!b("https://ads.com/vital.js"));
+        QVERIFY(b("https://mide.net/a.js"));
+        QVERIFY(!b("https://mide.net/a.js", "www.mide.net"));
+        QVERIFY(b("https://s.com/banner/9/aviso.gif", "sitio.com", AdFilter::Image));
+        QVERIFY(!b("https://s.com/banner/9/aviso.gif"));
+        QVERIFY(b("https://x.org/a"));
+        QVERIFY(!b("https://x.org/ab"));
+        QVERIFY(b("https://cdn.com/ad?x", "diario.com"));
+        QVERIFY(!b("https://cdn.com/ad?x", "foro.diario.com"));
+        QVERIFY(!b("https://cdn.com/ad?x"));
+        QVERIFY(!b("https://cdn.com/adorno", "diario.com"));
+        QVERIFY(!b("https://malo.com/")); // redirigir no es bloquear: se saltea
+        QVERIFY(f->page("https://amigo.com/", "amigo.com").allow);
+        const auto all = [&](const QByteArray &h) { return f->selectors(h, f->page("https://" + h + "/", h)); };
+        QCOMPARE(all("www.diario.com"), (QStringList{"div[data-ad]", ".resto > a", ".propio"}));
+        QCOMPARE(all("blog.com"), QStringList{"div[data-ad]"});
+        QCOMPARE(all("quieto.com"), QStringList{});
+        QCOMPARE(f->present({".ad-box", ".nota"}, "diario.com", {}), QStringList{".ad-box"});
+        QCOMPARE(f->present({".ad-box"}, "libre.com", {}), QStringList{});
+        QCOMPARE(AdBlocker::hostOf("https://u:p@a.com:8080/x"), QByteArray("a.com"));
+        // Basura: no tiene que caerse.
+        AdFilter::compile({"||\n@@\n$\n|\n##\n#@#\n*$\n^$domain=\n||^$domain=|\n$$$\n|||\n,,##x\n@@$document\n" + QByteArray(3000, 'a') + "\n"});
+    }
+
+    void adExceptions()
+    {
+        AdBlocker a(path("bloqueo"), ":/no-existe");
+        a.setExceptions({"diario.com"});
+        QVERIFY(a.excepted("www.diario.com"));
+        QVERIFY(!a.excepted("otrodiario.com"));
+        QVERIFY(!a.filter());
+        a.setOwnRules("||ads.com^\n");
+        a.setEnabled(true);
+        QTRY_VERIFY(a.filter() && a.count() == 1);
+        QCOMPARE(a.holes("https://b.com/", {"https://ads.com/x", "https://c.com/"}), QStringList{"https://ads.com/x"});
+        QCOMPARE(a.holes("https://diario.com/", {"https://ads.com/x"}), QStringList{});
+        a.setEnabled(false);
+        QVERIFY(!a.filter());
+    }
+
+    void translatorPairs()
+    {
+        QCOMPARE(Translator::pairs("en", "es"), QStringList{"en-es"});
+        QCOMPARE(Translator::pairs("fr", "es"), (QStringList{"fr-en", "en-es"}));
+        const QJsonObject r = QJsonDocument::fromJson(R"({"models":{"en-es":[{"architecture":"tiny","releaseStatus":"Release"},
+            {"architecture":"base-memory","releaseStatus":"Release"},{"architecture":"base","releaseStatus":null}],"ja-en":[{"architecture":"base-memory","releaseStatus":"Release Android"}]}})").object();
+        QCOMPARE(Translator::pick(r, "en-es")["architecture"].toString(), "base-memory");
+        QVERIFY(Translator::pick(r, "ja-en").isEmpty());
+        QCOMPARE(Translator::name("es"), "Español");
     }
 
     void vault()

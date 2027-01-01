@@ -13,6 +13,7 @@ Rectangle {
 
     function focusAddress() { address.focusAll() }
     function openMenu() { menu.open() }
+    function openTranslate() { address.openTranslate() }
     function editBookmark() { address.editBookmark() }
     function toggleDownloads() { downloads.opened ? downloads.close() : downloads.open() }
 

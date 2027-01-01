@@ -33,6 +33,9 @@
 #include <QStandardPaths>
 #include <QtWebEngineQuick/qtwebenginequickglobal.h>
 #include <cstdio>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 // Estas opciones hacen falta antes de que exista QGuiApplication.
 static QString earlyOption(int argc, char **argv, const QByteArray &name)
@@ -49,6 +52,12 @@ static QString earlyOption(int argc, char **argv, const QByteArray &name)
 
 int main(int argc, char *argv[])
 {
+#ifdef __GLIBC__
+    // Menos reservas paralelas, y los bloques grandes vuelven al sistema apenas se sueltan.
+    mallopt(M_ARENA_MAX, 4);
+    mallopt(M_MMAP_THRESHOLD, 256 * 1024);
+    mallopt(M_TRIM_THRESHOLD, 512 * 1024);
+#endif
     QCoreApplication::setApplicationName("Bandyt");
     QCoreApplication::setApplicationVersion(BANDYT_VERSION);
     QGuiApplication::setDesktopFileName("bandyt");
@@ -143,6 +152,8 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance(uri, 1, 0, "Engine", engine.get());
     qmlRegisterSingletonInstance(uri, 1, 0, "Vault", &vault);
     qmlRegisterSingletonInstance(uri, 1, 0, "Graphics", &graphics);
+    qmlRegisterUncreatableType<AdBlocker>(uri, 1, 0, "AdBlocker", "Pertenece a Engine");
+    qmlRegisterUncreatableType<Translator>(uri, 1, 0, "Translator", "Pertenece a Engine");
     qmlRegisterUncreatableType<ThreatList>(uri, 1, 0, "ThreatList", "Pertenece a Engine");
     qmlRegisterSingletonInstance(uri, 1, 0, "Updater", &updater);
     qmlRegisterType<VaultModel>(uri, 1, 0, "VaultModel");

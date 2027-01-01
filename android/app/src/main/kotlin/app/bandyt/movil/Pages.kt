@@ -118,8 +118,30 @@ class SettingsActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) check(Prefs.DARK, "Páginas oscuras", "Oscurece los sitios que no tienen tema propio, con el teléfono en modo oscuro. Vale para las pestañas que abras después")
         check(Prefs.RESTORE, "Seguir donde quedé", "Recupera las pestañas al abrir")
 
+        section("Anuncios")
+        val filter = Filter.get(this)
+        check(Prefs.BLOCK, "Bloquear anuncios y rastreadores", "Lo bloqueado no se descarga: ahorra datos y batería")
+        check(Prefs.HIDE, "Ocultar los espacios que dejan", "También los anuncios que vienen dentro de la página")
+        val sites = prefs.exceptions.sorted()
+        option("Sitios donde no se bloquea", if (sites.isEmpty()) "Ninguno" else sites.joinToString(", ")) {
+            sheet(look, "Sitios donde no se bloquea", sites.map { s -> Item(R.drawable.ic_close, s, "Tocá para quitarlo") { prefs.exceptions = prefs.exceptions - s; draw() } } +
+                Item(R.drawable.ic_plus, "Agregar un sitio") { write(look, "Agregar un sitio", "ejemplo.com", "", false) { t ->
+                    val host = Address.pretty(Address.parse(t) ?: "")
+                    if (host.contains('.')) { prefs.exceptions = prefs.exceptions + host; draw() } else toast("Escribí la dirección del sitio")
+                } })
+        }
+        option("Reglas propias", prefs.ownRules.lines().count { it.isNotBlank() }.let { if (it == 0) "Ninguna" else if (it == 1) "1 regla" else "$it reglas" }) {
+            write(look, "Reglas propias", "Una por línea:\n||sitio.com^\nsitio.com##.banner\n@@||sitio.com^", prefs.ownRules, true) { t -> prefs.ownRules = t; Thread { filter.compile() }.start(); draw() }
+        }
+        val at = filter.updated
+        option("Actualizar las listas", if (at == 0L) "${filter.count} reglas. Las listas completas se descargan solas" else "${filter.count} reglas, del ${DateFormat.getDateInstance(DateFormat.SHORT).format(Date(at))}") {
+            if (!filter.working) {
+                toast("Actualizando…")
+                Thread { val ok = filter.update(); runOnUiThread { if (!isDestroyed) { toast(if (ok) "Listas al día" else "No se pudieron descargar todas"); draw() } } }.start()
+            }
+        }
+
         section("Privacidad y seguridad")
-        check(Prefs.BLOCK, "Bloquear rastreadores", "Publicidad y seguimiento conocidos. También ahorra datos y batería")
         check(Prefs.HTTPS, "Usar siempre conexiones seguras", "Avisa antes de entrar a un sitio sin cifrar")
         check(Prefs.THIRD, "Cookies de terceros", "Permitirlas ayuda si un inicio de sesión falla, pero facilita que te sigan entre sitios")
         check(Prefs.HISTORY, "Guardar historial", "")
@@ -142,6 +164,17 @@ class SettingsActivity : Activity() {
         }
         val scroll = ScrollView(this).apply { addView(list, ViewGroup.LayoutParams(FILL, WRAP)); setBackgroundColor(look.page) }
         setContentView(column(header("Ajustes", look), scroll.also { it.layoutParams = box(FILL, 0, 1f) }).apply { setBackgroundColor(look.frame) })
+    }
+
+    private fun write(look: Look, title: String, example: String, text: String, long: Boolean, done: (String) -> Unit) {
+        val field = EditText(this).apply {
+            hint = example; setText(text); textSize = 15f; setTextColor(look.text); setHintTextColor(look.soft)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or if (long) android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE else android.text.InputType.TYPE_TEXT_VARIATION_URI
+            if (long) { minLines = 5; maxLines = 10; gravity = android.view.Gravity.TOP }
+        }
+        val box = column(field).apply { setPadding(dp(22), dp(8), dp(22), 0) }
+        android.app.AlertDialog.Builder(this).setTitle(title).setView(box).setPositiveButton("Guardar") { _, _ -> done(field.text.toString().trim()) }
+            .setNegativeButton("Cancelar", null).show().soften(look)
     }
 
     @Suppress("DEPRECATION")

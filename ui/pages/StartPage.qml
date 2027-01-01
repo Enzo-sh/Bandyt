@@ -46,7 +46,6 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 8
                 Image { source: "image://icon/wordmark/" + page.ink.toString().slice(-6); width: 212; height: 57; sourceSize: Qt.size(424, 114); fillMode: Image.PreserveAspectFit; horizontalAlignment: Image.AlignLeft; Accessible.name: "Bandyt" }
-                Image { visible: !page.secret; source: "image://icon/tagline/" + (page.photo ? "D7DBEA" : Theme.textSoft.toString().slice(-6)); width: 172; height: 12; sourceSize: Qt.size(344, 24); fillMode: Image.PreserveAspectFit; horizontalAlignment: Image.AlignLeft; Accessible.name: "Navega más, con menos" }
                 Label { visible: page.secret; text: "Ventana privada"; color: page.photo ? "#FFFFFF" : Theme.textSoft }
             }
         }

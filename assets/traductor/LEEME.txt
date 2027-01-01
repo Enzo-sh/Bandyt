@@ -1,0 +1,5 @@
+bergamot-translator-worker.js, bergamot-translator-worker.wasm y translator-worker.js
+son @browsermt/bergamot-translator 0.4.9, sin cambios. Licencia: Mozilla Public License 2.0,
+https://www.mozilla.org/MPL/2.0/. Código fuente: https://github.com/browsermt/bergamot-translator
+Los modelos de idioma son de Mozilla (misma licencia) y se descargan la primera vez que se usan.
+pagina.html y pagina.js son de Bandyt.

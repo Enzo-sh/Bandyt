@@ -28,14 +28,21 @@ Panel {
     }
     MenuLine {}
     Item {
-        width: parent.width; height: 36; visible: info.host !== ""
-        Label { text: "Bloquear rastreadores acá"; anchors.verticalCenter: parent.verticalCenter }
+        width: parent.width; height: 42; visible: info.host !== ""
+        Column {
+            anchors.verticalCenter: parent.verticalCenter
+            readonly property int cut: { Engine.filter.blocked; return Engine.filter.blockedOn(info.host) }
+            Label { text: "Bloquear anuncios acá" }
+            Label { visible: block.checked; font.pixelSize: Theme.fontS; color: Theme.textSoft
+                text: parent.cut === 0 ? "Nada bloqueado en esta página" : parent.cut === 1 ? "1 pedido bloqueado en esta página" : parent.cut + " pedidos bloqueados en esta página" }
+        }
         Toggle {
+            id: block
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             enabled: Settings.blockTrackers
             checked: { info.revision; return Settings.blockTrackers && !Engine.isExcepted(info.host) }
-            text: "Bloquear rastreadores acá"
-            onToggled: { Engine.setExcepted(info.host, !checked); info.browser.web.reload() }
+            text: "Bloquear anuncios acá"
+            onToggled: { Engine.setExcepted(info.host, !checked); info.revision++; info.browser.web.reload() }
         }
     }
     Item {

@@ -26,6 +26,7 @@ Item {
     Key { sequences: ["Ctrl+Shift+W", "Alt+F4"]; onActivated: keys.browser.close() }
     Key { sequences: ["Ctrl+Shift+Q"]; onActivated: keys.browser.app.quit() }
 
+    Key { sequences: ["Ctrl+Shift+L"]; enabled: !!keys.web; onActivated: keys.browser.openTranslate() }
     Key { sequences: ["Ctrl+L", "Alt+D", "F6"]; onActivated: keys.browser.focusAddress() }
     Key { sequences: ["Alt+Left"]; enabled: keys.web ? keys.web.canGoBack : false; onActivated: keys.web.goBack() }
     Key { sequences: ["Alt+Right"]; enabled: keys.web ? keys.web.canGoForward : false; onActivated: keys.web.goForward() }
