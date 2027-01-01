@@ -437,6 +437,9 @@ def programa(actual):
         nuevo = os.path.join(tmp, 'Bandyt')
         usado = os.path.realpath(ACTUAL)
         destino = os.path.join(MOTORES, re.sub(r'-p[\d.]+$', '', os.path.basename(usado)) + '-p' + linux['version'])
+        if destino == usado:  # ya está activa: un segundo pedido no puede borrar el motor en uso
+            decir('instalada ' + linux['version'])
+            return
         shutil.rmtree(destino, ignore_errors=True)
         try:
             # Copia por enlaces: no ocupa lugar y Bandyt puede seguir abierto con la anterior.
