@@ -33,7 +33,7 @@ Navegador web liviano para Linux y Android, con una IA local que aprende de lo q
 | Grupos, pestañas al costado y vista dividida | Sí | No |
 | Extensiones de Chrome | Sí | No |
 | Guardar contraseñas | Sí, cifradas | Las completa el gestor del teléfono |
-| Iniciar sesión en Google | Sí | No: Google lo bloquea |
+| Iniciar sesión en Google | Sí | Sí |
 | Netflix, Disney+ y similares | Si tenés Chrome o Firefox instalado | No se probó |
 
 - **Cede los recursos.** Con otro programa adelante congela enseguida las pestañas que no se ven. Si el equipo está exigido o hay un juego, también pausa la página visible, devuelve memoria y saca de la memoria el modelo de Quickzap. Siguen la música, las llamadas, los videos que estés mirando y los sitios que exceptúes. Se cambia en Ajustes, Rendimiento.
@@ -53,7 +53,7 @@ Navegador web liviano para Linux y Android, con una IA local que aprende de lo q
 - **Ser más rápido que Chromium dentro de las páginas.** El motor es Chromium 140, con correcciones de seguridad posteriores, y un Chromium más nuevo calcula más rápido.
 - **Ahorrar memoria mientras usás muchas páginas pesadas.** Ahí pesan las páginas, y el total queda igual que en Chromium. La diferencia aparece con pocas pestañas o cuando usás otro programa.
 - **Avisarte desde una página en pausa.** WhatsApp Web y otros pueden no notificar mientras usás otro programa. Se evita con «No suspender este sitio», en el candado.
-- **Bloquear todos los anuncios.** Los de video de YouTube y los que vienen mezclados con el contenido pueden pasar. No se admiten las reglas que modifican el código de la página.
+- **Bloquear todos los anuncios.** Los que vienen mezclados con el contenido pueden pasar. No se admiten las reglas que modifican el código de la página.
 - **Sincronizar por internet.** El teléfono y la PC tienen que estar en la misma red, con Bandyt abierto en los dos. Tampoco pasan el historial ni las contraseñas.
 - **Usar Quickzap en el teléfono sin la PC.** Además, desde el teléfono no busca en la web.
 - **Leer páginas enteras al comparar.** De cada una entran unos 2.000 a 7.000 caracteres, los que mejor responden a la pregunta.
@@ -61,11 +61,11 @@ Navegador web liviano para Linux y Android, con una IA local que aprende de lo q
 - **Traducir sin errores.** Mientras traduce usa unos 650 MB, que devuelve a los 30 segundos. Entre dos idiomas que no son inglés pasa por el inglés y pierde algo de calidad.
 - **Sonar natural al leer.** En Linux la voz es la del sistema, `speech-dispatcher` o `espeak-ng`, y suena robótica.
 - **Correr todas las extensiones.** Algunas usan funciones de Chrome que el motor no tiene.
-- **Garantizar el acceso a Google.** En Linux funciona, pero Google decide qué navegadores acepta y puede cambiarlo.
+- **Garantizar el acceso a Google.** Funciona en Linux y en Android, pero Google decide qué navegadores acepta y puede cambiarlo.
 
 ### Sin probar todavía
 
-La sincronización y Quickzap con un teléfono real (se probó el código de la app contra Bandyt), la pausa con un juego real o durante una llamada, la aceleración con una placa de video, la importación con cada versión de cada navegador, cada servicio de video protegido y todo lo de Windows.
+Quickzap con un teléfono real (se probó el código de la app contra Bandyt), la pausa con un juego real o durante una llamada, la aceleración con una placa de video, la importación con cada versión de cada navegador, cada servicio de video protegido y todo lo de Windows.
 
 ## Mediciones
 
