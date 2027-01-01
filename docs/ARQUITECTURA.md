@@ -10,7 +10,7 @@
 | GeckoView / Servo | No hay versión de escritorio integrable y estable | – | – | Descartado |
 | **Qt WebEngine** | Alta (Chromium) | Sin proceso para la interfaz | Sí, mismo motor | **Elegido** |
 
-La interfaz es QML nativo y se dibuja en la misma escena que la página. No hay HTML propio, ni Node, ni Python.
+La interfaz es QML nativo y se dibuja en la misma escena que la página. No usa HTML ni Node. Hay tres piezas aparte: Quickzap, que es un programa en Python y solo corre al usarla; el traductor, que vive en una página sin ventana; y la página que se abre al escanear el código QR.
 
 ## Capas
 
@@ -45,6 +45,7 @@ scripts/       Instalación y armado del motor
 - **Sincronización.** La PC atiende al teléfono en la red local; no hay nada en el medio. Gana el último cambio de cada marcador, y los borrados se recuerdan para que no vuelvan. Las horas se corrigen con la diferencia entre los dos relojes. Si no hay teléfonos vinculados, no se abre ningún puerto. Protocolo en `src/sync/Sync.h`.
 - **Modo lectura.** `lectura.js` muestra el artículo encima de la página, que queda intacta debajo. Es el mismo archivo en Android.
 - **Segundo plano.** `Background` solo mira el sistema cuando Bandyt no está adelante. Tiene tres niveles: en uso, detrás y ceder. Cede si otros programas usan un núcleo o más, si hay procesos esperando turno, si queda poca memoria o si GameMode está activo. La página visible se reemplaza por una foto y el motor la congela; mover el puntero encima o volver a la ventana la reanuda. En Linux, Bandyt pide a systemd un grupo propio, porque bajar la prioridad con `nice` no se puede deshacer sin permisos de administrador.
+  Una página congelada tampoco notifica: por eso existe «No suspender este sitio».
 - **Texto del historial.** Tabla FTS5 `page_text`, atada a `urls` por un disparador: al borrar la dirección se va su texto. Lo junta `WebSurface.qml` cuando la página estuvo 4 segundos a la vista. Quickzap lo usa para leer pestañas suspendidas sin despertarlas.
 - **Varias pestañas.** `pages.py` elige de cada una los párrafos que mejor responden a la pregunta; si se compara, pesan más los que tienen precios y medidas. Lo hace sin llamar al modelo, así que no agrega espera.
 - **Quickzap en el teléfono.** `Sync` recibe la pregunta y `Assistant::relay` la pasa a Quickzap. Cada parte de la respuesta va cifrada y numerada.

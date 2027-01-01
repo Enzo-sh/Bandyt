@@ -16,7 +16,7 @@ La base es la de Chromium: cada página corre en un proceso aislado, sin acceso 
 
 ## Quickzap
 
-El texto de páginas, apuntes y memorias ajenas se le pasa al modelo marcado como material de consulta. Eso reduce el riesgo de que una página le dé órdenes, no lo elimina; Quickzap no puede actuar en el navegador ni en tu equipo. Una corrección sin verificar nunca se usa, y las ventanas privadas no guardan nada.
+El texto de páginas, apuntes y memorias ajenas se le pasa al modelo marcado como material de consulta. Eso reduce el riesgo de que una página le dé órdenes, no lo elimina; Quickzap no puede actuar en el navegador ni en tu equipo. Lo mismo vale para las pestañas que compara y las preguntas del teléfono. Una corrección sin verificar nunca se usa, y las ventanas privadas no guardan nada.
 
 ## Texto de las páginas
 
@@ -33,7 +33,6 @@ El texto de páginas, apuntes y memorias ajenas se le pasa al modelo marcado com
 - Se completan solas únicamente en HTTPS y si hay un solo usuario guardado. En ventanas privadas, nunca.
 - Al copiar una, se borra del portapapeles a los 30 segundos.
 - Quien use tu sesión del sistema abierta puede verlas, igual que en Chrome sin contraseña maestra.
-
 - Al importar desde un CSV, ese archivo tiene las contraseñas a la vista. Bandyt ofrece borrarlo.
 
 ## Sincronización

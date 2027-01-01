@@ -4,6 +4,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Se
 
 ## [Unreleased]
 
+### Added
+- Questions about several web pages at once: optional `pages` in `/api/chat` (up to 8). The passages that fit the question are chosen without calling the model, and each statement cites its page.
+- `POST /api/models/unload`: gives back the memory of the model without waiting for `keep_alive`.
+
 ## [0.5.1] - 2026-12-31
 
 ### Added
