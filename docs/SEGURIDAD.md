@@ -53,6 +53,13 @@ Ese motor pide una glibc más nueva por unas pocas funciones matemáticas (`sinh
 
 Una actualización se arma aparte, carga una página de prueba y recién entonces reemplaza a la anterior, que queda guardada.
 
+En Windows, el motor es el que publica Qt, y viene dentro del instalador: recibe correcciones con cada versión de Bandyt.
+
+## Instaladores
+
+- **El de Windows no tiene una firma comercial**, que se paga por año. Por eso Windows avisa al abrirlo. La suma SHA-256 está en `version.json`, que sí va firmado.
+- El permiso de AppArmor que pone el `.deb` alcanza solo a los programas de la carpeta del motor de Bandyt. Esa carpeta es del usuario: otro programa tuyo podría ponerse ahí y usar ese permiso, que solo permite crear aislamientos.
+
 ## Actualizaciones de Bandyt
 
-Cada versión lleva una ficha (`version.json`) firmada con RSA de 3072 bits. La clave privada no está en GitHub: quien entrara a la cuenta no podría hacer pasar una versión falsa. Se comprueban la firma, la suma del archivo y que la versión sea posterior; después se arma aparte, se prueba, y recién entonces reemplaza a la anterior, que queda guardada. En Android lo garantiza el sistema, que solo acepta la misma firma que la app instalada.
+Cada versión lleva una ficha (`version.json`) firmada con RSA de 3072 bits. La clave privada no está en GitHub: quien entrara a la cuenta no podría hacer pasar una versión falsa. Se comprueban la firma, la suma del archivo y que la versión sea posterior; después se arma aparte, se prueba, y recién entonces reemplaza a la anterior, que queda guardada. En Windows, `scripts/windows.py` hace las mismas comprobaciones antes de correr el instalador nuevo. En Android lo garantiza el sistema, que solo acepta la misma firma que la app instalada.

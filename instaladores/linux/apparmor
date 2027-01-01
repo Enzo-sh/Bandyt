@@ -1,0 +1,7 @@
+# Permite que Bandyt aísle cada página en su propio proceso. No afecta a otros programas.
+abi <abi/4.0>,
+include <tunables/global>
+profile bandyt @{HOME}/.local/share/bandyt-app/motores/*/{bin/bandyt,lib/qt6/QtWebEngineProcess} flags=(unconfined) {
+  userns,
+  include if exists <local/bandyt>
+}

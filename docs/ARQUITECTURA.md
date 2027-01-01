@@ -23,7 +23,8 @@ src/assistant/ Quickzap: encendido, conversación, correcciones y descarga del m
 src/platform/  Segundo plano, voz, fondo translúcido, memoria y CPU, placa de video, llavero, actualizador
 src/sync/      Vínculo y sincronización con el teléfono, código QR
 src/core/      Pestañas y grupos, importación, sesión, historial, marcadores, contraseñas, ajustes, direcciones
-scripts/       Instalación y armado del motor
+scripts/       Instalación en Linux, armado del motor y actualizador de Windows
+instaladores/  Paquete .deb e instalador de Windows
 ```
 
 `core` no depende del motor ni de la interfaz, y por eso se prueba sin abrir una ventana. `TabModel` es la única fuente de verdad: el motor escribe en él y la interfaz lo lee. `ui/chrome/PageMenu.qml` también importa QtWebEngine, solo por los nombres de las acciones del menú contextual.
@@ -56,6 +57,9 @@ scripts/       Instalación y armado del motor
 - **Respuesta al buscar.** `SearchAnswer.qml` lee títulos y textos de la página de resultados ya cargada, sin pedir nada más a la red, y Quickzap (`search.py`) obliga al modelo a contestar solo con eso y a citar. No hay modelos reentrenados: sirve con cualquiera y no inventa menos por saber más, sino por tener la fuente delante. La lectura es genérica (títulos con enlace); si un buscador cambia mucho su página, puede quedarse sin resultados.
 - **Investigación.** Quickzap decide cuándo hace falta buscar y se lo pide a Bandyt, que abre el buscador del usuario en una vista oculta (`Researcher.qml`), lee los resultados y la destruye. Quickzap abre solo los sitios de su lista, por HTTPS, y descarta redirecciones a otros.
 - **Memoria de Quickzap.** Vive en Quickzap (`memory.py`, `verify.py`), no en Bandyt. El modelo no decide solo: su veredicto vale únicamente si cita una frase que está en la fuente y que contiene las cifras de la corrección. Detalle en `extras/quickzap/docs/MEMORY.md`.
+- **Anuncios sin observador.** `pagina.js` no usa `MutationObserver`: con él, el motor anota cada elemento que se agrega. Compara el tamaño de la página cada tanto, y al desplazarse o hacer clic.
+- **El `.deb` no trae el motor.** Lo baja cada usuario la primera vez (`primera_vez.py`), y desde ahí Bandyt se actualiza sin contraseña de administrador. El paquete agrega el menú y el permiso de AppArmor.
+- **Windows.** El instalador trae todo: Qt con su motor, las bibliotecas del compilador y un Python propio, aislado, para Quickzap y el actualizador (`scripts/windows.py`). Se compila, se instala y se prueba en cada cambio con `.github/workflows/windows.yml`. La clave de las contraseñas la protege Windows (DPAPI).
 - **Errores propios.** Conexión, certificado y caída de una página tienen su pantalla, con salida segura por defecto.
 
 ## Compilar y probar
@@ -66,4 +70,4 @@ cmake --build obra
 ctest --test-dir obra
 ```
 
-Pruebas de interfaz (X11, con `xdotool`): `tests/e2e/prueba.py`, `tests/e2e/funciones.py`, `tests/e2e/memoria.py`, `tests/e2e/buscador.py`, `tests/e2e/novedades.py`, `tests/e2e/anuncios.py`, `tests/e2e/traduccion.py`, `tests/e2e/organizar.py`, `tests/e2e/fondo.py` (con `yieldMode=always`), `tests/e2e/sincronizar.py` (necesita compilar `android/pruebas/Telefono.kt`) y `tests/e2e/estabilidad.py`; el sitio de prueba es `tests/e2e/sitio.py`.
+Pruebas de interfaz (X11, con `xdotool`): `tests/e2e/prueba.py`, `tests/e2e/funciones.py`, `tests/e2e/memoria.py`, `tests/e2e/buscador.py`, `tests/e2e/novedades.py`, `tests/e2e/anuncios.py`, `tests/e2e/traduccion.py`, `tests/e2e/en_windows.py` (en Windows), `tests/e2e/organizar.py`, `tests/e2e/fondo.py` (con `yieldMode=always`), `tests/e2e/sincronizar.py` (necesita compilar `android/pruebas/Telefono.kt`) y `tests/e2e/estabilidad.py`; el sitio de prueba es `tests/e2e/sitio.py`.

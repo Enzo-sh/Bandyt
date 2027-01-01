@@ -71,7 +71,11 @@ Graphics::Graphics(const QString &preference, bool acceleration, const QString &
 QString Graphics::card() const
 {
     if (m_card.vendor.isEmpty())
+#ifdef Q_OS_WIN
+        return "La elige Windows"; // por Direct3D; se ve en Diagnóstico
+#else
         return "No se detectó una placa de video";
+#endif
     QString s = m_card.name.isEmpty() ? m_card.vendor + (m_card.dedicated ? " dedicada" : " integrada") : m_card.name;
     if (m_card.vramMb >= 1024)
         s += QString(", %1 GB").arg(qRound(m_card.vramMb / 1024.0));

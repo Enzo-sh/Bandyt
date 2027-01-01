@@ -1,0 +1,6 @@
+#!/bin/sh
+# Abre Bandyt. La primera vez prepara el motor web en la carpeta del usuario.
+app="${XDG_DATA_HOME:-$HOME/.local/share}/bandyt-app"
+[ "$(id -u)" -ne 0 ] || { echo "Abrí Bandyt con tu usuario, sin sudo." >&2; exit 1; }
+if [ -x "$app/bandyt" ] && [ -x "$app/motor/bin/bandyt" ]; then exec "$app/bandyt" "$@"; fi
+exec /usr/bin/python3 /usr/lib/bandyt/primera_vez.py "$@"

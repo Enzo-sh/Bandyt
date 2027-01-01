@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=Bandyt
+GenericName=Navegador web
+Comment=Navegador web
+Exec=/usr/bin/bandyt %U
+Icon=bandyt
+Terminal=false
+StartupNotify=true
+StartupWMClass=bandyt
+Categories=Network;WebBrowser;
+Keywords=internet;web;navegador;browser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+Actions=ventana;privada;
+
+[Desktop Action ventana]
+Name=Ventana nueva
+Exec=/usr/bin/bandyt --new-window
+
+[Desktop Action privada]
+Name=Ventana privada
+Exec=/usr/bin/bandyt --private

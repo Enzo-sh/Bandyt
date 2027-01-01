@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+    if [ -e /etc/apparmor.d/bandyt ]; then
+        command -v apparmor_parser >/dev/null && apparmor_parser -R /etc/apparmor.d/bandyt 2>/dev/null || true
+        rm -f /etc/apparmor.d/bandyt
+    fi
+    command -v update-alternatives >/dev/null && update-alternatives --remove x-www-browser /usr/bin/bandyt || true
+fi

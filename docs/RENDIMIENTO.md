@@ -6,7 +6,7 @@
 |---|---|
 | Ceder el equipo cuando se usa otro programa | La página visible se pausa, el fondo se congela y se suspende, y el modelo de Quickzap sale de la memoria |
 | Prioridad baja en segundo plano (systemd) | Si compiten, el sistema atiende primero al otro programa |
-| Congelar pestañas de fondo (1 min) | Dejan de usar CPU, siguen en memoria |
+| Congelar pestañas de fondo (20 s) | Dejan de usar CPU, siguen en memoria |
 | Suspender pestañas (10 min, o antes si queda menos del 10 % de RAM) | Se cierra su proceso; al volver se recargan |
 | Un proceso por sitio | Menos procesos repetidos |
 | Carga diferida al restaurar | Solo se carga la pestaña visible |
@@ -36,27 +36,30 @@ Cuatro páginas pesadas (60 MB cada una y una tarea que ocupa 40 % de un núcleo
 - Chromium tiene su propio ahorro de memoria, que actúa más tarde que este minuto.
 - Cuánto más rápido va el otro programa no se pudo medir bien: en la máquina de prueba varía más por sí solo que por el navegador. El efecto de la prioridad baja tampoco, porque ahí no hay systemd; se comprobó que Bandyt la pide y la devuelve.
 
-## En uso, versión 1.8
+## En uso, versión 1.9
 
-Linux, 2 núcleos, **sin placa de video**, páginas de prueba locales, listas de anuncios completas cargadas. Chromium 159 sin extensiones, en la misma máquina. Dos o tres corridas por caso, con diferencias menores al 1 %. «Propia» es la memoria residente menos la compartida; «total» reparte la compartida entre los procesos (PSS) e incluye las bibliotecas.
+Linux, 2 núcleos, **sin placa de video**, páginas de prueba locales, listas de anuncios completas cargadas. Chromium 159 sin extensiones, en la misma máquina. Dos corridas por caso, con diferencias de hasta 5 %. «Propia» es la memoria residente menos la compartida; «total» reparte la compartida entre los procesos (PSS) e incluye las bibliotecas.
 
 | Situación | Bandyt, propia | Chromium, propia | Bandyt, total | Chromium, total |
 |---|---|---|---|---|
-| Recién abierto | 149 MB, 4 procesos | 337 MB, 14 procesos | 289 MB | 424 MB |
-| Una página simple | 167 MB, 5 procesos | 338 MB, 14 procesos | 370 MB | 429 MB |
-| 8 pestañas de 60 MB | 856 MB, 12 procesos | 977 MB, 20 procesos | 1.004 MB | 984 MB |
+| Recién abierto | 150 a 157 MB, 4 procesos | 337 MB, 14 procesos | 300 MB | 424 MB |
+| Una página simple | 167 a 174 MB, 5 procesos | 338 MB, 14 procesos | 375 MB | 429 MB |
+| 8 pestañas de 60 MB | 830 a 837 MB, 12 procesos | 977 MB, 20 procesos | 983 MB | 984 MB |
 
-Con muchas pestañas pesadas el total queda igualado, y el de Bandyt es apenas mayor: pesan las páginas, no el navegador. Unos 50 MB del total de Bandyt son el dibujo por software, que con una placa de video no se usa igual. En reposo, sin páginas que trabajen, usa 0 % de procesador.
+Con muchas pestañas pesadas el total queda igualado: pesan las páginas, no el navegador. Unos 50 MB del total de Bandyt son el dibujo por software, que con una placa de video no se usa igual. Con esas 8 pestañas, Bandyt usa 41 % de un núcleo y Chromium 47 %. En reposo, sin páginas que trabajen, usa 0 %.
 
-**Velocidad en páginas.** El motor de Qt se basa en Chromium 140 y en cálculo puro queda detrás de Chromium 159. Milisegundos, mediana de tres corridas; menos es mejor:
+**Velocidad en páginas.** Milisegundos, mediana; menos es mejor:
 
-| Prueba | Bandyt | Chromium 159 |
-|---|---|---|
-| JavaScript | 94 | 79 |
-| Crear y medir 8.000 elementos | 229 | 147 |
-| JSON | 57 | 32 |
+| Prueba | Bandyt 1.8 | Bandyt 1.9 | El motor de Qt solo, sin Bandyt | Chromium 159 |
+|---|---|---|---|---|
+| JavaScript | 94 | 101 | 98 | 79 |
+| Crear y medir 8.000 elementos | 229 | 216 | 209 | 147 |
+| JSON | 57 | 57 | 54 | 32 |
 
-La diferencia es del motor: no cambia al apagar el bloqueador, el aislamiento ni con otras opciones. En sitios con publicidad, lo que no se descarga compensa una parte; eso no se midió con sitios reales.
+- El motor es Chromium 140 compilado por Qt, y en cálculo queda detrás de Chromium 159. **Bandyt no puede ser más rápido que su motor**, pero quedó casi pegado a él.
+- En la 1.9 el bloqueador dejó de anotar cada cambio de la página: la revisa de a tandas, y cada vez menos si está quieta. Eso bajó de unos 20 a unos 7 ms lo que agrega al crear 8.000 elementos.
+- Se probaron otras opciones de JavaScript del motor (compilar antes, más memoria nueva, optimizador nuevo) y el motor que distribuye Qt. Ninguna cambió el resultado más que el error de medición.
+- En sitios con publicidad, lo que no se descarga compensa una parte; eso no se midió con sitios reales.
 
 ## Entre versiones
 
@@ -66,6 +69,7 @@ La diferencia es del motor: no cambia al apagar el bloqueador, el aislamiento ni
 | 1.2: 156 MB | 874 MB |
 | 1.6: 148 MB | 844 MB |
 | 1.8: 149 MB | 856 MB |
+| 1.9: 150 a 157 MB | 834 MB |
 
 Abrir y cerrar 120 pestañas dejó entre 233 y 275 MB, sin tendencia a subir (medido en la 1.2). Con el motor de respaldo, sin H.264, una página que queda abierta retiene unos 1,5 MB por cada pestaña del mismo sitio que se abre y se cierra, y la última comprobación de `estabilidad.py` falla.
 

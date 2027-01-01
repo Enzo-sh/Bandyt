@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.enzo_sh.Bandyt</id>
+  <name>Bandyt</name>
+  <summary>Navegador web liviano, con una IA local</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.enzo_sh"><name>Enzo-sh</name></developer>
+  <description>
+    <p>Bloquea anuncios, traduce páginas en tu equipo y se detiene cuando usás otro programa. Quickzap, su IA, corre en tu PC.</p>
+    <p>La primera vez descarga el motor web, unos 250 MB.</p>
+  </description>
+  <launchable type="desktop-id">bandyt.desktop</launchable>
+  <url type="homepage">https://github.com/Enzo-sh/Bandyt</url>
+  <screenshots><screenshot type="default"><image>https://raw.githubusercontent.com/Enzo-sh/Bandyt/main/docs/imagenes/inicio.png</image></screenshot></screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="@VERSION@" date="@FECHA@"/></releases>
+</component>

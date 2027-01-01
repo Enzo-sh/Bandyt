@@ -34,8 +34,10 @@ Window {
     property string pendingQuestion
     property real splitRatio: 0.5
 
-    width: Settings.windowWidth
-    height: Settings.windowHeight
+    // Nunca más grande que la pantalla: los botones de la ventana quedarían afuera.
+    width: fit(Settings.windowWidth, Screen.desktopAvailableWidth)
+    height: fit(Settings.windowHeight, Screen.desktopAvailableHeight)
+    function fit(wanted, room) { return room > 600 ? Math.min(wanted, room - 24) : wanted }
     minimumWidth: 480
     minimumHeight: 360
     color: framed || filled ? frameColor : "transparent" // solo por las esquinas redondeadas

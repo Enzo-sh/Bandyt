@@ -16,7 +16,7 @@ De dónde sale cada parte:
 En sistemas con glibc anterior a 2.38 se usa el motor de conda-forge, sin H.264.
 Solo usa la biblioteca estándar de Python, curl, gpgv y dpkg-deb.
 """
-import fcntl, hashlib, json, lzma, os, platform, re, shutil, struct, subprocess, sys, tarfile, tempfile, time
+import hashlib, json, lzma, os, platform, re, shutil, struct, subprocess, sys, tarfile, tempfile, time
 
 BASE = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'bandyt-app')
 MOTORES = os.path.join(BASE, 'motores')
@@ -40,6 +40,12 @@ CLAVE = int('dad4440ff88e293ad30564e5f0b122ba7a7237b891fae04a3c4a6e1c8552833d71a
             '1f477573e1eb776f21514827763f27071c98e3daf4fdc86cbe4be80fda6146b4f7c827e5c61ae66db1f75347dfe2b2a6'
             'a982799a7573c51e98003ab428c1cd44387ea6f733e2b2df9460f387c4d1ef27daef1db3f7682f16f4e6545c87da0145'
             '699277e5f147e75d963b44f9e1406f7e3d3ee60cf909c8c34474082653588dca5935f30688396340392298d376331307', 16)
+
+
+try:
+    import fcntl
+except ImportError:  # en Windows solo se usan la descarga y la firma
+    fcntl = None
 
 
 class Falla(Exception):

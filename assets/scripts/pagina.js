@@ -50,24 +50,33 @@
         list.forEach(f => frames.add(f));
         call('holes', [location.href, list.map(f => f.src)], r => list.forEach(f => { if (r.includes(f.src)) f.style.setProperty('display', 'none', 'important'); }));
     };
-    let pending = new Set(), timer = 0;
-    const flush = () => {
-        timer = 0;
-        const out = [];
-        for (const n of pending) if (n.isConnected) out.push(...names(n));
-        pending = new Set();
-        if (out.length) call('hide', [location.href, out, false], hide);
-        holes();
-    };
+    // No se observa cada cambio ni se usa una lista viva: en una página que arma miles de elementos, el motor tendría que
+    // anotarlos uno por uno. Se mira si la página cambió de tamaño, y recién ahí se la recorre.
     const watch = () => {
-        const all = names(document.documentElement);
-        call('hide', [location.href, all, false], hide);
-        holes();
-        new MutationObserver(list => {
-            for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) pending.add(n);
-            // Una página que cambia sin parar se revisa a lo sumo dos veces por segundo.
-            if (pending.size && !timer) timer = setTimeout(flush, 500);
-        }).observe(document.documentElement, { childList: true, subtree: true });
+        let count = 0, last = new WeakRef(document), middle = last, timer = 0, since = performance.now();
+        const look = () => {
+            timer = 0;
+            if (document.hidden) return; // sigue al volver a verse
+            const all = document.querySelectorAll('*'), n = all.length, a = all[n - 1], b = all[n >> 1];
+            let cost = 0;
+            if (n !== count || a !== last.deref() || b !== middle.deref()) {
+                count = n; last = new WeakRef(a); middle = new WeakRef(b); // sin retener lo que la página borre
+                since = performance.now();
+                const out = names(document.documentElement);
+                if (out.length) call('hide', [location.href, out, false], hide);
+                holes();
+                cost = performance.now() - since;
+            }
+            // Una página que cambia se mira dos veces por segundo; una quieta, cada vez menos.
+            const calm = performance.now() - since;
+            timer = setTimeout(look, Math.max(calm < 5000 ? 500 : calm < 30000 ? 1500 : 4000, cost * 40));
+        };
+        const soon = () => { since = performance.now(); if (timer) clearTimeout(timer); timer = setTimeout(look, 250); };
+        let scrolled = 0;
+        addEventListener('scroll', () => { const t = performance.now(); if (t - scrolled > 1000) { scrolled = t; soon(); } }, { passive: true, capture: true });
+        addEventListener('click', soon, { passive: true, capture: true });
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(); });
+        look();
     };
     const begin = () => {
         // Lo propio del sitio se pide ya; si hay algo que bloquear, recién ahí se mira la página.

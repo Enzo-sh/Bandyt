@@ -32,7 +32,7 @@ const QVariantMap &Settings::defaults()
         {"searchAnswers", "auto"},      // respuesta sobre los resultados: auto, click, off
         // Rendimiento
         {"suspendTabs", true},
-        {"freezeAfterSec", 60},
+        {"freezeAfterSec", 20},
         {"discardAfterMin", 10},
         {"yieldMode", "auto"},          // con otro programa adelante: auto | always | never
         {"suspendExceptions", QStringList{}},

@@ -2,6 +2,7 @@
 # Instala Bandyt para tu usuario, sin permisos de administrador.
 #   ./scripts/instalar.sh             usa el ejecutable incluido
 #   ./scripts/instalar.sh --compilar  compila desde el código
+#   ./scripts/instalar.sh --paquete   lo usa el .deb la primera vez: el menú y el permiso ya los puso él
 set -euo pipefail
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DESTINO="${XDG_DATA_HOME:-$HOME/.local/share}/bandyt-app"
@@ -9,6 +10,7 @@ MOTOR="$DESTINO/motor"
 MAMBA="$DESTINO/bin/micromamba"
 export MAMBA_ROOT_PREFIX="$DESTINO/cache"
 COMPILAR=0; [ "${1:-}" = "--compilar" ] && COMPILAR=1
+PAQUETE=0; [ "${1:-}" = "--paquete" ] && PAQUETE=1
 
 aviso() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 fallar() { printf '\nError: %s\n' "$*" >&2; exit 1; }
@@ -53,6 +55,7 @@ usar_sistema
 exec "$MOTOR/bin/bandyt" "\$@"
 LANZADOR
 chmod +x "$DESTINO/bandyt"
+[ "$PAQUETE" = 0 ] || { aviso "Listo"; exit 0; }
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor/scalable/apps"
 ln -sf "$DESTINO/bandyt" "$HOME/.local/bin/bandyt"
 install -m644 "$RAIZ/assets/logo/app-icon.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/bandyt.svg"

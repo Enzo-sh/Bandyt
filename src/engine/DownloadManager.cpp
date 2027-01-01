@@ -51,7 +51,8 @@ QString DownloadManager::directory() const
 
 QString DownloadManager::safeName(const QString &name)
 {
-    QString n = QFileInfo(name).fileName();
+    // Los dos puntos van primero: en Windows separan la unidad, o esconden otro contenido en el mismo archivo.
+    QString n = QFileInfo(QString(name).replace(':', '_')).fileName();
     for (QChar &c : n)
         if (c.unicode() < 32 || QString("<>:\"/\\|?*").contains(c))
             c = '_';

@@ -72,6 +72,7 @@ private:
     void set(State s, const QString &detail = {});
     void probe(int port, int triesLeft);
     void launch();
+    void end();
     QString m_folder, m_data, m_detail, m_model, m_recommended;
     QStringList m_installed;
     QPointer<QNetworkReply> m_pull;

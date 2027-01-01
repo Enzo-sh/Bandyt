@@ -1,0 +1,31 @@
+# Compila y prueba Bandyt en un Windows de verdad, y deja el instalador para descargar.
+name: Windows
+on:
+  push:
+    branches: [main, windows]
+    paths-ignore: ['**.md', 'android/**', 'docs/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inno Setup
+        run: choco install innosetup --no-progress -y | Select-Object -Last 3
+        shell: pwsh
+      - name: Armar
+        run: instaladores/windows/armar.ps1 -Salida "$env:GITHUB_WORKSPACE\salida"
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with: { name: Bandyt-windows, path: salida/Bandyt-windows.exe, compression-level: 0, if-no-files-found: error }
+      - name: Instalarlo y usarlo
+        run: |
+          python -m pip install -q pillow
+          python tests/e2e/en_windows.py salida\Bandyt-windows.exe
+        shell: pwsh

@@ -2,8 +2,11 @@
 #include <QObject>
 #include <QProcess>
 #include <QStringList>
+#include <QTimer>
 
-// Lee frases en voz alta con la voz del sistema: speech-dispatcher, o espeak-ng si no está.
+struct ISpVoice;
+
+// Lee frases en voz alta con la voz del sistema: la de Windows, speech-dispatcher, o espeak-ng si no está.
 class Speaker : public QObject
 {
     Q_OBJECT
@@ -13,7 +16,14 @@ class Speaker : public QObject
 public:
     explicit Speaker(QObject *parent = nullptr);
     ~Speaker() override;
-    bool available() const { return !m_program.isEmpty(); }
+    bool available() const
+    {
+#ifdef Q_OS_WIN
+        return true;
+#else
+        return !m_program.isEmpty();
+#endif
+    }
     bool speaking() const { return m_at >= 0; }
     QString owner() const { return m_owner; }
     // rate: 1 es la velocidad normal.
@@ -27,6 +37,11 @@ signals:
 
 private:
     void next();
+    void sentenceDone(bool ok);
+#ifdef Q_OS_WIN
+    ISpVoice *m_voice = nullptr;
+    QTimer m_poll;
+#endif
     QString m_program, m_owner, m_language;
     QStringList m_texts;
     QProcess m_process;

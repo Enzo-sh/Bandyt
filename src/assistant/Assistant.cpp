@@ -17,6 +17,9 @@
 #include <csignal>
 #include <sys/prctl.h>
 #endif
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 Assistant *AssistantChat::s_assistant = nullptr;
 static constexpr int kDefaultPort = 8765;     // el que usa Quickzap por su cuenta
@@ -42,7 +45,7 @@ Assistant::Assistant(const QString &dataDir, QObject *parent) : QObject(parent),
         if (m_busy > 0 || m_webOpen)
             return m_idle.start();
         if (m_process.state() != QProcess::NotRunning)
-            m_process.terminate();
+            end();
         set(Off);
     });
     connect(&m_process, &QProcess::finished, this, [this] {
@@ -56,9 +59,18 @@ Assistant::~Assistant()
     if (m_process.state() == QProcess::NotRunning)
         return;
     m_process.disconnect(this);
-    m_process.terminate();
+    end();
     if (!m_process.waitForFinished(1500))
         m_process.kill();
+}
+
+void Assistant::end()
+{
+#ifdef Q_OS_WIN
+    m_process.kill(); // un programa sin ventana no recibe otro aviso. Su base es SQLite: no se rompe
+#else
+    m_process.terminate();
+#endif
 }
 
 void Assistant::set(State s, const QString &detail)
@@ -102,6 +114,11 @@ void Assistant::launch()
     const int port = finder.serverPort();
     finder.close();
     QString python;
+#ifdef Q_OS_WIN
+    // El del instalador. El "python" que Windows trae por defecto solo abre la tienda.
+    if (const QString own = QCoreApplication::applicationDirPath() + "/python/python.exe"; QFile::exists(own))
+        python = own;
+#endif
     for (const char *name : {"python3", "python"})
         if (python.isEmpty())
             python = QStandardPaths::findExecutable(name);
@@ -118,6 +135,20 @@ void Assistant::launch()
     m_process.start(python, {"-m", "quickzap", "--port", QString::number(port), "--no-browser"});
     if (!m_process.waitForStarted(3000))
         return set(Failed, "No se pudo iniciar Quickzap.");
+#ifdef Q_OS_WIN
+    // Si Bandyt se cae, Windows cierra también a Quickzap.
+    static const HANDLE group = [] {
+        const HANDLE job = CreateJobObjectW(nullptr, nullptr);
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit{};
+        limit.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limit, sizeof limit);
+        return job;
+    }();
+    if (const HANDLE p = OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, FALSE, DWORD(m_process.processId()))) {
+        AssignProcessToJobObject(group, p);
+        CloseHandle(p);
+    }
+#endif
     probe(port, 40);
 }
 
