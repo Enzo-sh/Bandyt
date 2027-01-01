@@ -65,3 +65,13 @@ void SessionStore::save()
         f.commit();
     }
 }
+
+QJsonArray SessionStore::openTabs() const
+{
+    QJsonArray out;
+    for (const TabModel *w : std::as_const(m_windows))
+        for (const Tab &t : w->tabs())
+            if (t.url.scheme() == "http" || t.url.scheme() == "https")
+                out << QJsonObject{{"u", t.url.toString()}, {"t", t.title}};
+    return out;
+}

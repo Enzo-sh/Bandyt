@@ -243,6 +243,7 @@ Rectangle {
             text: "La traducción se hace en tu equipo con los modelos de Firefox. El texto de las páginas no sale de acá." }
     } }
     Component { id: privacy; Column {
+        Option { label: "Traer datos de otro navegador"; note: "Marcadores, historial y contraseñas de Chrome, Firefox, Edge, Brave y otros"; PushButton { text: "Traer"; onClicked: page.browser.openImport() } }
         id: priv
         Check { key: "thirdPartyCookies"; label: "Permitir cookies de terceros"; note: "Sin ellas algunos inicios de sesión y contenidos incrustados fallan" }
         Check { key: "rememberHistory"; label: "Guardar el historial" }
@@ -283,7 +284,7 @@ Rectangle {
         Repeater {
             model: [["Pestaña nueva", "Ctrl+T"], ["Cerrar pestaña", "Ctrl+W"], ["Reabrir pestaña cerrada", "Ctrl+Mayús+T"], ["Pestaña siguiente o anterior", "Ctrl+Tab, Ctrl+Mayús+Tab"], ["Ir a la pestaña 1 a 8, o a la última", "Ctrl+1 a Ctrl+8, Ctrl+9"], ["Mover la pestaña", "Ctrl+Mayús+Av Pág, Re Pág"],
                     ["Ventana nueva", "Ctrl+N"], ["Ventana privada", "Ctrl+Mayús+N"], ["Barra de direcciones", "Ctrl+L"], ["Abrir lo escrito en otra pestaña", "Alt+Enter"], ["Atrás y adelante", "Alt+←, Alt+→"], ["Recargar", "Ctrl+R"], ["Recargar sin caché", "Ctrl+Mayús+R"], ["Inicio", "Alt+Inicio"],
-                    ["Quickzap", "Alt+Q"], ["Buscar en la página", "Ctrl+F"], ["Traducir la página", "Ctrl+Mayús+L"], ["Acercar, alejar, 100 %", "Ctrl++, Ctrl+-, Ctrl+0"], ["Guardar o imprimir en PDF", "Ctrl+P"], ["Silenciar pestaña", "Ctrl+M"], ["Pantalla completa", "F11"], ["Herramientas de desarrollo", "F12"],
+                    ["Quickzap", "Alt+Q"], ["Buscar en la página", "Ctrl+F"], ["Traducir la página", "Ctrl+Mayús+L"], ["Modo lectura", "F9"], ["Vista dividida", "Ctrl+Mayús+S"], ["Agrupar la pestaña", "Ctrl+Mayús+G"], ["Acercar, alejar, 100 %", "Ctrl++, Ctrl+-, Ctrl+0"], ["Guardar o imprimir en PDF", "Ctrl+P"], ["Silenciar pestaña", "Ctrl+M"], ["Pantalla completa", "F11"], ["Herramientas de desarrollo", "F12"],
                     ["Guardar marcador", "Ctrl+D"], ["Barra de marcadores", "Ctrl+Mayús+B"], ["Marcadores", "Ctrl+Mayús+O"], ["Historial", "Ctrl+H"], ["Descargas", "Ctrl+J"], ["Rendimiento", "Mayús+Esc"], ["Ajustes", "Ctrl+,"], ["Menú", "Alt+F"], ["Salir", "Ctrl+Mayús+Q"]]
             Item { required property var modelData; width: parent ? parent.width : 0; height: 36
                 Label { text: parent.modelData[0]; height: 36 }

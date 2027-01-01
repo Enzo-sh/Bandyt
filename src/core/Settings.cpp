@@ -7,6 +7,8 @@ const QVariantMap &Settings::defaults()
         {"theme", "system"},            // system | dark | light
         {"accent", "#1F7DFF"},
         {"tabLayout", "top"},           // top | side
+        {"sideTabsSlim", false},        // lateral plegada: solo iconos
+        {"sideTabsWidth", 232},
         {"showBookmarksBar", false},
         {"showHomeButton", true},
         {"systemFrame", false},
@@ -52,6 +54,8 @@ const QVariantMap &Settings::defaults()
         {"hideAds", true},              // ocultar los huecos y anuncios propios del sitio
         {"ownFilters", ""},             // reglas propias, sintaxis de Adblock Plus
         // Traducción
+        {"syncTabs", true},             // mostrar las pestañas de esta PC en el teléfono
+        {"readerStyle", ""},            // JSON: tamaño, ancho, tono y letra del modo lectura
         {"translateOffer", true},
         {"translateTo", ""},            // vacío: el idioma del sistema
         {"translateAlways", QStringList{}},

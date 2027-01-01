@@ -31,6 +31,7 @@ Panel {
     function act(action) { view.triggerWebAction(action) }
 
     MenuEntry { width: parent.width; visible: menu.link !== ""; iconName: "tab"; text: "Abrir en pestaña nueva"; onChosen: menu.browser.openTab(menu.link, { background: true, openerId: menu.view.tabId }) }
+    MenuEntry { width: parent.width; visible: menu.link !== ""; iconName: "columns"; text: "Abrir al lado"; onChosen: menu.browser.openBeside(menu.link) }
     MenuEntry { width: parent.width; visible: menu.link !== ""; iconName: "window"; text: "Abrir en ventana nueva"; onChosen: menu.browser.isPrivate ? menu.browser.app.openPrivate([menu.link]) : menu.browser.app.openNormal([menu.link]) }
     MenuEntry { width: parent.width; visible: menu.link !== "" && !menu.browser.isPrivate; iconName: "mask"; text: "Abrir en ventana privada"; onChosen: menu.browser.app.openPrivate([menu.link]) }
     MenuEntry { width: parent.width; visible: menu.link !== ""; iconName: "copy"; text: "Copiar enlace"; onChosen: System.copy(menu.link) }
@@ -62,6 +63,20 @@ Panel {
     MenuEntry { width: parent.width; visible: menu.plain; iconName: "print"; text: "Imprimir o guardar PDF"; onChosen: menu.browser.printPage() }
     MenuEntry { width: parent.width; visible: menu.plain; iconName: "file"; text: "Ver código fuente"; onChosen: menu.act(WebEngineView.ViewSource) }
     MenuEntry { width: parent.width; visible: menu.plain && menu.web; iconName: "translate"; text: menu.view && menu.view.translation ? "Ver original" : "Traducir página"; onChosen: menu.view.translation ? menu.view.showOriginal() : menu.browser.openTranslate() }
+    Repeater {
+        model: menu.visible && menu.web && !menu.browser.isPrivate && (menu.plain || menu.link !== "") ? Sync.devices : null
+        MenuEntry {
+            required property var modelData
+            width: parent ? parent.width : 0
+            iconName: "phone"; text: "Enviar a " + modelData.name
+            onChosen: {
+                // Al enviar se rehace la lista y esta fila desaparece: lo que sigue usa copias.
+                const browser = menu.browser, name = modelData.name;
+                if (Sync.send(modelData.id, menu.link || String(menu.view.url), menu.link ? "" : menu.view.title))
+                    browser.toast("Llega a " + name + " cuando abras Bandyt ahí");
+            }
+        }
+    }
     MenuLine {}
     MenuEntry { width: parent.width; visible: menu.web && !menu.editable && !menu.selection && Settings.blockTrackers && Settings.hideAds; iconName: "shield"; text: "Ocultar este elemento"; onChosen: menu.view.hideAt(menu.at.x, menu.at.y) }
     MenuEntry { width: parent.width; iconName: "code"; text: "Inspeccionar"; onChosen: menu.browser.openDevTools(true) }

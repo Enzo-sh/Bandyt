@@ -1,0 +1,9 @@
+<!DOCTYPE html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vincular Bandyt</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font:16px/1.45 system-ui,sans-serif;background:#11131d;color:#f1f3fa}main{max-width:330px;padding:24px}h1{font-size:22px;margin:0 0 8px}p{color:#a9aec4;margin:0 0 20px}a{display:block;text-align:center;padding:14px;border-radius:12px;background:#1f7dff;color:#fff;text-decoration:none;font-weight:600}a+a{margin-top:10px;background:#222638}</style>
+<main><h1>Vincular con tu PC</h1><p id="t">Abrí Bandyt para terminar.</p><a id="a">Abrir Bandyt</a><a href="https://github.com/Enzo-sh/Bandyt/releases/latest/download/Bandyt-android.apk">Todavía no lo tengo</a></main>
+<script>
+// La clave viene después de #: el navegador no la envía, y acá se borra del historial.
+const k = location.hash.slice(1); history.replaceState(null, '', '/');
+if (/^[\w-]{43}$/.test(k)) a.href = 'bandyt://vincular?d=' + location.host + '&k=' + k;
+else { a.remove(); t.textContent = 'Este enlace ya no sirve. Generá otro código en la PC.'; }
+</script></html>

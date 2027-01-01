@@ -18,6 +18,8 @@ public:
     Q_INVOKABLE void trimMemory();
     Q_INVOKABLE void trimSoon();
     Q_INVOKABLE bool openFile(const QString &path);
+    // Borra un archivo de contraseñas recién importado. Solo acepta .csv.
+    Q_INVOKABLE static bool removeExport(const QUrl &file);
     Q_INVOKABLE void showInFolder(const QString &path);
     // Impresoras de CUPS: [{value, text}], la predeterminada primero.
     Q_INVOKABLE QVariantList printers() const;

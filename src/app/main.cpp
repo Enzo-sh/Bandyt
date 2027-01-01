@@ -13,6 +13,7 @@
 #include "Settings.h"
 #include "SingleInstance.h"
 #include "SuggestionModel.h"
+#include "Speaker.h"
 #include "SystemIntegration.h"
 #include "TabModel.h"
 #include "TileModel.h"
@@ -20,6 +21,7 @@
 #include "Graphics.h"
 #include "KeyStore.h"
 #include "Updater.h"
+#include "Sync.h"
 #include "Vault.h"
 #include <QCommandLineParser>
 #include <QDir>
@@ -121,6 +123,9 @@ int main(int argc, char *argv[])
     BookmarkModel::setStore(&bookmarks);
     SuggestionModel::setSources(&db, &urls);
 
+    Importer importer(&bookmarks, &history);
+    Sync sync(dataDir + "/sincronizacion.json", &bookmarks, [&] { return settings.get("syncTabs").toBool() ? session.openTabs() : QJsonArray(); });
+
     Vault vault(&db, [dataDir](QString *error) { return KeyStore::masterKey(dataDir, error); }, dataDir + "/clave-maestra.json");
     VaultModel::setVault(&vault);
     auto assistant = std::make_unique<Assistant>(dataDir);
@@ -134,6 +139,7 @@ int main(int argc, char *argv[])
     });
     Wallpaper::setCacheDir(cacheDir);
     SystemIntegration system;
+    Speaker speaker;
     PermissionStore permissions(&db, &settings);
     DownloadManager downloads(&db, &settings);
     auto engine = std::make_unique<Engine>(Engine::Parts{&settings, &downloads, &permissions, &stats}, dataDir, cacheDir);
@@ -143,10 +149,13 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance(uri, 1, 0, "Urls", &urls);
     qmlRegisterSingletonInstance(uri, 1, 0, "History", &history);
     qmlRegisterSingletonInstance(uri, 1, 0, "Bookmarks", &bookmarks);
+    qmlRegisterSingletonInstance(uri, 1, 0, "Importer", &importer);
+    qmlRegisterSingletonInstance(uri, 1, 0, "Sync", &sync);
     qmlRegisterSingletonInstance(uri, 1, 0, "Tiles", &tiles);
     qmlRegisterSingletonInstance(uri, 1, 0, "Session", &session);
     qmlRegisterSingletonInstance(uri, 1, 0, "Stats", &stats);
     qmlRegisterSingletonInstance(uri, 1, 0, "System", &system);
+    qmlRegisterSingletonInstance(uri, 1, 0, "Speaker", &speaker);
     qmlRegisterSingletonInstance(uri, 1, 0, "Permissions", &permissions);
     qmlRegisterSingletonInstance(uri, 1, 0, "Downloads", &downloads);
     qmlRegisterSingletonInstance(uri, 1, 0, "Engine", engine.get());

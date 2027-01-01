@@ -5,14 +5,22 @@ import Bandyt.Ui
 Item {
     id: strip
     required property var browser
+    function chipFor(group) {
+        for (let i = 0; i < list.count; ++i) { const t = list.itemAtIndex(i); if (t && t.groupId === group) return t }
+        return null
+    }
     readonly property var tabs: browser.tabs
     readonly property bool buttons: !browser.framed
     readonly property bool leftButtons: buttons && Settings.windowButtons === "left"
     readonly property real rightRoom: Settings.macButtons ? 92 : 130
     readonly property real slimWidth: 44
+    readonly property int hiddenCount: tabs.groupList.reduce((n, g) => n + (g.collapsed ? g.size : 0), 0)
+    readonly property real chips: tabs.groupList.reduce((n, g) => n + chipWidth(g.name, g.collapsed, g.size), 0)
+    function chipWidth(name, collapsed, size) { return Math.min(150, Math.ceil(metrics.advanceWidth((name || "•") + (collapsed ? " · " + size : ""))) + 24) }
+    FontMetrics { id: metrics; font.family: "Onest"; font.pixelSize: Theme.fontS; font.weight: Font.DemiBold }
     readonly property real tabWidth: {
-        const free = tabs.count - tabs.pinnedCount
-        const room = list.maxWidth - tabs.pinnedCount * slimWidth
+        const free = tabs.count - tabs.pinnedCount - hiddenCount
+        const room = list.maxWidth - tabs.pinnedCount * slimWidth - chips
         return free ? Math.max(44, Math.min(226, room / free)) : 226
     }
 
@@ -33,34 +41,24 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: 1
     }
-    ListView {
+    TabList {
         id: list
+        browser: strip.browser
         readonly property real maxWidth: strip.width - x - (strip.buttons && !strip.leftButtons ? strip.rightRoom : 0) - 44 - (badge.visible ? badge.width + 12 : 0) - 24
         x: strip.leftButtons ? 86 : 10
         height: parent.height
-        readonly property real wanted: strip.tabs.pinnedCount * strip.slimWidth + (strip.tabs.count - strip.tabs.pinnedCount) * strip.tabWidth
+        readonly property real wanted: strip.tabs.pinnedCount * strip.slimWidth + (strip.tabs.count - strip.tabs.pinnedCount - strip.hiddenCount) * strip.tabWidth + strip.chips
         width: Math.min(wanted, maxWidth)
         orientation: ListView.Horizontal
-        interactive: false
         clip: wanted > maxWidth + 1
-        model: strip.tabs
-        currentIndex: strip.tabs.currentIndex
-        highlightFollowsCurrentItem: false
-        onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-        moveDisplaced: Transition { NumberAnimation { property: "x"; duration: Theme.normal; easing.type: Easing.OutCubic } }
-        move: Transition { NumberAnimation { property: "x"; duration: Theme.normal; easing.type: Easing.OutCubic } }
-        removeDisplaced: Transition { NumberAnimation { property: "x"; duration: Theme.normal; easing.type: Easing.OutCubic } }
         delegate: TabItem {
             browser: strip.browser
-            width: pinned ? strip.slimWidth : strip.tabWidth
+            lead: groupFirst ? strip.chipWidth(groupName, groupCollapsed, groupSize) : 0
+            bodySize: groupCollapsed ? 0 : pinned ? strip.slimWidth : strip.tabWidth
+            width: lead + bodySize
             height: strip.height
             z: current ? 2 : 1
-            onDragMoved: position => {
-                const pins = strip.tabs.pinnedCount
-                const target = position < pins * strip.slimWidth ? Math.floor(position / strip.slimWidth)
-                             : pins + Math.floor((position - pins * strip.slimWidth) / strip.tabWidth)
-                if (target !== index) strip.tabs.move(index, Math.max(0, Math.min(strip.tabs.count - 1, target)))
-            }
+            onDragMoved: position => list.dragTo(index, position)
         }
         WheelHandler {
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad

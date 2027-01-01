@@ -6,7 +6,7 @@ def _ws(url,js):
     b=b''
     while b'\r\n\r\n' not in b: b+=s.recv(1)
     m=json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':js,'returnByValue':True,'awaitPromise':True}}).encode(); k=os.urandom(4)
-    L=len(m); hd=b'\x81'+(bytes([128|L]) if L<126 else bytes([254])+struct.pack('>H',L)); s.send(hd+k+bytes(c^k[i%4] for i,c in enumerate(m)))
+    L=len(m); hd=b'\x81'+(bytes([128|L]) if L<126 else bytes([254])+struct.pack('>H',L) if L<65536 else bytes([255])+struct.pack('>Q',L)); s.send(hd+k+bytes(c^k[i%4] for i,c in enumerate(m)))
     def rd(n):
         o=b''
         while len(o)<n: o+=s.recv(n-len(o))

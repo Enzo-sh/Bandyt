@@ -1,5 +1,6 @@
 #pragma once
 #include "Database.h"
+#include "Importer.h"
 #include <QAbstractListModel>
 #include <QUrl>
 #include <QVariantList>
@@ -21,10 +22,13 @@ public:
     Q_INVOKABLE qint64 idFor(const QUrl &url) const;
     Q_INVOKABLE QVariantMap entry(qint64 id) const;
     Q_INVOKABLE QStringList folders() const;
+    // Agrega los que falten y devuelve cuántos.
+    int addMany(const QList<Importer::Mark> &marks);
     // Formato Netscape, el que entienden todos los navegadores.
     Q_INVOKABLE int importHtml(const QUrl &file);
     Q_INVOKABLE bool exportHtml(const QUrl &file) const;
     Database *db() const { return m_db; }
+    void refresh() { touch(); } // cambió la base por fuera
 
 signals:
     void changed();

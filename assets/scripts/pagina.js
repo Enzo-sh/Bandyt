@@ -115,6 +115,17 @@
         }
         return words.length > 25 && top / words.length > 0.18 && top > second * 1.25 ? best : declared;
     };
-    const report = () => setTimeout(() => call('language', [location.href, page.language()]), 300);
+    // ¿Parece un artículo? Varios párrafos largos y visibles.
+    page.article = () => {
+        let score = 0;
+        for (const p of document.querySelectorAll('p, pre')) {
+            const n = p.textContent.trim().length;
+            if (n < 140 || p.closest('li, footer, nav, aside, form') || !p.offsetParent) continue;
+            score += Math.sqrt(n - 140);
+            if (score > 20) return true;
+        }
+        return false;
+    };
+    const report = () => setTimeout(() => call('language', [location.href, page.language(), page.article()]), 300);
     document.readyState === 'complete' ? report() : addEventListener('load', report, { once: true });
 })();

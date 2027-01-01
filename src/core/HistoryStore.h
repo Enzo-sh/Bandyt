@@ -1,5 +1,6 @@
 #pragma once
 #include "Database.h"
+#include "Importer.h"
 #include <QAbstractListModel>
 #include <QUrl>
 #include <QVariantList>
@@ -19,6 +20,8 @@ public:
     // sinceMs = 0 borra todo.
     Q_INVOKABLE void clearSince(qint64 sinceMs);
     Q_INVOKABLE QVariantList topSites(int limit) const;
+    // Visitas de otro navegador. Repetir la importación no las duplica.
+    int addMany(const QList<Importer::Visit> &visits);
     Database *db() const { return m_db; }
 
     static bool isRecordable(const QUrl &url);

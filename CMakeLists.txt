@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Bandyt VERSION 1.6.0 LANGUAGES CXX)
+project(Bandyt VERSION 1.7.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,8 +31,15 @@ qt_add_library(bandyt_core STATIC
     src/core/SuggestionModel.cpp src/core/SuggestionModel.h
     src/core/TabModel.cpp src/core/TabModel.h
     src/core/SessionStore.cpp src/core/SessionStore.h
+    src/core/Importer.cpp src/core/Importer.h
     src/core/Vault.cpp src/core/Vault.h)
 target_include_directories(bandyt_core PUBLIC src/core)
+
+qt_add_library(bandyt_sync STATIC
+    src/sync/QrCode.cpp src/sync/QrCode.h
+    src/sync/Sync.cpp src/sync/Sync.h)
+target_include_directories(bandyt_sync PUBLIC src/sync)
+target_link_libraries(bandyt_sync PUBLIC bandyt_core Qt6::Network)
 target_link_libraries(bandyt_core PUBLIC Qt6::Core Qt6::Qml Qt6::Network Qt6::Sql PRIVATE OpenSSL::Crypto)
 
 # Sistema operativo.
@@ -41,6 +48,7 @@ qt_add_library(bandyt_platform STATIC
     src/platform/SystemIntegration.cpp src/platform/SystemIntegration.h
     src/platform/KeyStore.cpp src/platform/KeyStore.h
     src/platform/Updater.cpp src/platform/Updater.h
+    src/platform/Speaker.cpp src/platform/Speaker.h
     src/platform/Graphics.cpp src/platform/Graphics.h
     src/platform/Backdrop.cpp src/platform/Backdrop.h)
 target_include_directories(bandyt_platform PUBLIC src/platform)
@@ -75,7 +83,7 @@ qt_add_executable(bandyt WIN32
     src/app/SingleInstance.cpp src/app/SingleInstance.h
     src/app/IconProvider.cpp src/app/IconProvider.h)
 target_compile_definitions(bandyt PRIVATE BANDYT_VERSION="${PROJECT_VERSION}")
-target_link_libraries(bandyt PRIVATE bandyt_core bandyt_platform bandyt_engine bandyt_assistant
+target_link_libraries(bandyt PRIVATE bandyt_core bandyt_sync bandyt_platform bandyt_engine bandyt_assistant
     Qt6::Quick Qt6::QuickControls2 Qt6::Svg Qt6::WebChannelQuick)
 
 file(GLOB_RECURSE BANDYT_QML RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS ui/*.qml)
@@ -83,7 +91,7 @@ set_source_files_properties(ui/theme/Theme.qml ui/controls/MenuState.qml ui/engi
 qt_add_qml_module(bandyt URI Bandyt.Ui VERSION 1.0 RESOURCE_PREFIX /qt/qml NO_PLUGIN QML_FILES ${BANDYT_QML})
 
 file(GLOB BANDYT_ASSETS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/assets CONFIGURE_DEPENDS
-    assets/icons/*.svg assets/logo/*.svg assets/art/*.svg assets/fonts/*.ttf assets/filters/*.txt assets/scripts/*.js assets/traductor/*)
+    assets/icons/*.svg assets/logo/*.svg assets/art/*.svg assets/fonts/*.ttf assets/filters/*.txt assets/scripts/*.js assets/traductor/* assets/sync/*)
 list(TRANSFORM BANDYT_ASSETS PREPEND assets/ OUTPUT_VARIABLE BANDYT_ASSET_FILES)
 qt_add_resources(bandyt "assets" PREFIX "/bandyt" BASE assets FILES ${BANDYT_ASSET_FILES})
 
@@ -100,7 +108,7 @@ if(BANDYT_TESTS)
     enable_testing()
     find_package(Qt6 REQUIRED COMPONENTS Test)
     qt_add_executable(bandyt_tests tests/unit/tst_core.cpp)
-    target_link_libraries(bandyt_tests PRIVATE bandyt_core bandyt_platform bandyt_engine bandyt_assistant Qt6::Test)
+    target_link_libraries(bandyt_tests PRIVATE bandyt_sync bandyt_core bandyt_platform bandyt_engine bandyt_assistant Qt6::Test)
     add_test(NAME core COMMAND bandyt_tests)
     set_tests_properties(core PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

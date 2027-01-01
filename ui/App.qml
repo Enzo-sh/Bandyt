@@ -14,7 +14,7 @@ QtObject {
 
     function openWindow(options) {
         const w = windowComponent.createObject(null, Object.assign({ app: app }, options))
-        windows.push(w)
+        windows = windows.concat([w]) // asignar y no push(): así se enteran los avisos que dependen de la lista
         return w
     }
     function openPrivate(urls) {

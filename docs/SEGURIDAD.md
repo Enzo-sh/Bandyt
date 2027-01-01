@@ -28,6 +28,17 @@ El texto de páginas, apuntes y memorias ajenas se le pasa al modelo marcado com
 - Al copiar una, se borra del portapapeles a los 30 segundos.
 - Quien use tu sesión del sistema abierta puede verlas, igual que en Chrome sin contraseña maestra.
 
+- Al importar desde un CSV, ese archivo tiene las contraseñas a la vista. Bandyt ofrece borrarlo.
+
+## Sincronización
+
+- Solo responde a equipos de la red local, y solo si hay un teléfono vinculado o estás vinculando uno.
+- El QR lleva una clave de un solo uso, que no viaja por la red. Después hay que aceptar el teléfono en la PC.
+- Cada teléfono tiene su clave AES-256-GCM. Cada mensaje está atado a su función: una respuesta no sirve como pedido. Los pedidos van numerados, y uno capturado y repetido se rechaza.
+- No se comparten historial, contraseñas ni ventanas privadas. Se pueden excluir las pestañas.
+- La página que abre el QR llega por HTTP, sin cifrar. Vinculá en una red de confianza, no en la de un bar.
+- Desvincular borra la clave. Quien copie la carpeta de datos de la PC se lleva también esas claves.
+
 ## De dónde sale el motor
 
 Qt WebEngine se toma de la rama en desarrollo de Ubuntu, que incluye los códecs. `scripts/motor.py` valida la firma del repositorio y la suma de cada paquete.

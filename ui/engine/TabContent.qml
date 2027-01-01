@@ -12,6 +12,8 @@ Item {
     required property url url
     required property string title
     required property bool current
+    required property int index
+    required property int partner
     required property bool loading
     readonly property bool internal: String(url).startsWith("bandyt:")
     readonly property string page: internal ? String(url).slice(7).split("/")[0] : ""
@@ -20,8 +22,18 @@ Item {
     property bool started: false
     property bool typed: false
 
-    visible: current && browser.visibility !== Window.Minimized
-    enabled: current
+    // En una vista dividida se ven dos pestañas vecinas; la activa es la que recibe las acciones.
+    readonly property bool halved: partner !== 0 && !browser.pageFullscreen
+    readonly property bool shown: current || (halved && partner === browser.tabs.currentId)
+    readonly property bool rightHalf: { browser.tabs.currentIndex; return halved && index > browser.tabs.indexOf(partner) }
+    readonly property real split: Math.round(parent.width * browser.splitRatio)
+    x: rightHalf ? split + 4 : 0
+    width: !halved ? parent.width : rightHalf ? parent.width - split - 4 : split - 4
+    height: parent.height
+    clip: halved
+
+    visible: shown && browser.visibility !== Window.Minimized
+    enabled: shown
 
     function start() { if (!internal) started = true }
     function go(address, wasTyped) {
@@ -35,18 +47,18 @@ Item {
     function requestClose() { if (web) web.requestClose(); else browser.tabs.close(tabId) }
     function applyLife(life) { if (web) web.applyLife(life) }
 
-    onCurrentChanged: if (current) start()
+    onShownChanged: if (shown) start()
     onInternalChanged: if (internal) { started = false; browser.tabs.set(tabId, "life", 0); browser.tabs.set(tabId, "pid", 0) }
-    onPageChanged: name()
+    // Más tarde: si la pestaña se está insertando, cambiar el modelo ahora le pondría el título a otra.
+    onPageChanged: Qt.callLater(name)
     function name() {
-        const names = { inicio: "Inicio", historial: "Historial", marcadores: "Marcadores", descargas: "Descargas", ajustes: "Ajustes", rendimiento: "Rendimiento", claves: "Contraseñas", extensiones: "Extensiones", quickzap: "Quickzap", memoria: "Memoria de Quickzap" }
+        const names = { inicio: "Inicio", historial: "Historial", marcadores: "Marcadores", descargas: "Descargas", ajustes: "Ajustes", rendimiento: "Rendimiento", claves: "Contraseñas", extensiones: "Extensiones", quickzap: "Quickzap", memoria: "Memoria de Quickzap", dispositivos: "Dispositivos" }
         if (internal) { browser.tabs.set(tabId, "title", names[page] || "Página inexistente"); browser.tabs.set(tabId, "icon", "") }
     }
     Component.onCompleted: {
         browser.contents[tabId] = content
         browser.contentsRevision++
-        name()
-        if (current) start()
+        if (shown) start()
     }
     Component.onDestruction: if (browser && browser.contents && browser.contents[tabId] === content) {
         delete browser.contents[tabId]
@@ -67,10 +79,10 @@ Item {
     }
     Loader {
         anchors.fill: parent
-        active: content.internal && content.current
-        focus: active
+        active: content.internal && content.shown
+        focus: active && content.current
         source: {
-            const files = { inicio: "StartPage", historial: "HistoryPage", marcadores: "BookmarksPage", descargas: "DownloadsPage", ajustes: "SettingsPage", rendimiento: "PerformancePage", claves: "PasswordsPage", extensiones: "ExtensionsPage", quickzap: "QuickzapPage", memoria: "MemoryPage" }
+            const files = { inicio: "StartPage", historial: "HistoryPage", marcadores: "BookmarksPage", descargas: "DownloadsPage", ajustes: "SettingsPage", rendimiento: "PerformancePage", claves: "PasswordsPage", extensiones: "ExtensionsPage", quickzap: "QuickzapPage", memoria: "MemoryPage", dispositivos: "DevicesPage" }
             return content.internal ? Qt.resolvedUrl("../pages/" + (files[content.page] || "MissingPage") + ".qml") : ""
         }
         onLoaded: {
@@ -86,11 +98,16 @@ Item {
     Loader { // solo existe sobre los resultados de un buscador
         readonly property string query: !content.internal && Settings.assistant && Assistant.available && Settings.searchAnswers !== "off" && !content.browser.isPrivate
             ? Urls.searchedText(content.url) : ""
-        active: query !== "" && !!content.web && !content.web.failure && (content.current || item !== null)
+        active: query !== "" && !!content.web && !content.web.failure && (content.shown || item !== null)
         anchors.fill: parent
         sourceComponent: Item {
             SearchAnswer { browser: content.browser; surface: content.web; query: parent.parent.query; anchors { top: parent.top; right: parent.right; margins: 12; rightMargin: 20 } }
         }
+    }
+    Loader {
+        active: !!content.web && content.web.reading !== null
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 20 }
+        sourceComponent: ReaderBar { surface: content.web }
     }
     LoginPrompt {
         browser: content.browser
@@ -103,5 +120,13 @@ Item {
         surface: content.web
         x: 12
         y: 10
+    }
+    Rectangle { visible: content.halved && content.current; z: 9; width: parent.width; height: 2; color: Theme.accent }
+    MouseArea { // el primer clic en la otra mitad la activa y sigue de largo hasta la página
+        anchors.fill: parent
+        z: 10
+        visible: content.shown && !content.current
+        acceptedButtons: Qt.AllButtons
+        onPressed: e => { content.browser.tabs.activate(content.tabId); Qt.callLater(content.browser.focusPage); e.accepted = false }
     }
 }

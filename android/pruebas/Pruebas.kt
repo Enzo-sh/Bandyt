@@ -1,4 +1,5 @@
 import app.bandyt.movil.Address
+import app.bandyt.movil.Link
 import app.bandyt.movil.Rules
 
 var bad = 0
@@ -28,8 +29,18 @@ fun reglas() {
     System.gc(); println("${(Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1048576} MB en uso"); same(full.count > 100000, true)
 }
 
+fun vinculo() {
+    val k = "A".repeat(43)
+    same(Link.parse("bandyt://vincular?d=192.168.1.5:47821&k=$k"), "192.168.1.5:47821" to k); same(Link.parse("http://10.0.0.2:47822/#$k"), "10.0.0.2:47822" to k)
+    same(Link.parse("bandyt://vincular?d=8.8.8.8:47821&k=$k"), null); same(Link.parse("bandyt://vincular?d=sitio.com:80&k=$k"), null); same(Link.parse("bandyt://vincular?d=192.168.1.5:47821&k=corta"), null)
+    val s = Link.seal(k, "hola ñ", "uso-1")
+    same(Link.open(k, s, "uso-1"), "hola ñ"); same(s == Link.seal(k, "hola ñ", "uso-1"), false)
+    for ((clave, uso) in listOf(k to "uso-2", "B".repeat(43) to "uso-1")) same(try { Link.open(clave, s, uso) } catch (e: java.security.GeneralSecurityException) { null }, null)
+}
+
 fun main() {
     reglas()
+    vinculo()
     same(Address.parse("github.com/a?b=1"), "https://github.com/a?b=1")
     same(Address.parse("http://x.org"), "http://x.org")
     same(Address.parse("192.168.0.1:8080/x"), "http://192.168.0.1:8080/x")

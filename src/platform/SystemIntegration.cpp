@@ -1,3 +1,4 @@
+#include <QFile>
 #include "SystemIntegration.h"
 #include <QClipboard>
 #include <QDesktopServices>
@@ -171,4 +172,10 @@ bool SystemIntegration::makeDefaultBrowser()
 #else
     return QProcess::execute("xdg-settings", {"set", "default-web-browser", "bandyt.desktop"}) == 0 && isDefaultBrowser();
 #endif
+}
+
+bool SystemIntegration::removeExport(const QUrl &file)
+{
+    const QString path = file.toLocalFile();
+    return path.endsWith(".csv", Qt::CaseInsensitive) && QFile::remove(path);
 }

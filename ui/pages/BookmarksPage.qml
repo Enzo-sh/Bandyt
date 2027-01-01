@@ -9,6 +9,7 @@ PageShell {
     title: "Marcadores"
     searchHint: "Buscar marcadores"
     actions: [
+        PushButton { text: "Traer de otro navegador"; onClicked: page.browser.openImport() },
         PushButton { text: "Importar"; onClicked: importer.open() },
         PushButton { text: "Exportar"; enabled: list.count > 0; onClicked: exporter.open() },
         PushButton { text: "Agregar"; iconName: "plus"; primary: true; onClicked: editor.openFor(0) }

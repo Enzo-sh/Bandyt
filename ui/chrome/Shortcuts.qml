@@ -17,6 +17,9 @@ Item {
     Key { sequences: ["Ctrl+Shift+Tab", "Ctrl+Shift+Backtab", "Ctrl+PgUp"]; onActivated: keys.tabs.step(-1) }
     Key { sequences: ["Ctrl+Shift+PgDown"]; onActivated: keys.tabs.move(keys.tabs.currentIndex, keys.tabs.currentIndex + 1) }
     Key { sequences: ["Ctrl+Shift+PgUp"]; onActivated: keys.tabs.move(keys.tabs.currentIndex, keys.tabs.currentIndex - 1) }
+    Key { sequences: ["F9"]; enabled: !!keys.web; onActivated: keys.browser.toggleReader() }
+    Key { sequences: ["Ctrl+Shift+S"]; onActivated: keys.browser.toggleSplit() }
+    Key { sequences: ["Ctrl+Shift+G"]; onActivated: keys.browser.newGroup(keys.tabs.currentId) }
     Repeater {
         model: 9
         Item { required property int index; Key { sequences: ["Ctrl+" + (index + 1), "Alt+" + (index + 1)]; onActivated: keys.tabs.activateIndex(index === 8 ? keys.tabs.count - 1 : index) } }

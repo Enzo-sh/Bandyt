@@ -5,6 +5,7 @@ import Bandyt.Ui
 
 Rectangle {
     id: page
+    readonly property bool fresh: History.topSites(1).length === 0 // todavía sin historial
     property var browser: null
     readonly property bool secret: browser !== null && browser.isPrivate
     readonly property string backdrop: secret ? "plain" : Settings.startBackground
@@ -114,6 +115,7 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 8
             PushButton { text: "Agregar acceso"; iconName: "plus"; onClicked: editor.openFor(0, "", "") }
+            PushButton { visible: page.fresh; text: "Traer de otro navegador"; iconName: "download"; onClicked: page.browser.openImport() }
             PushButton { text: "Personalizar"; iconName: "palette"; onClicked: page.browser.openInternal("bandyt:ajustes/inicio") }
         }
     }

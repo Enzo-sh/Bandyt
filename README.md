@@ -73,6 +73,10 @@ Borrá `~/.local/share/bandyt-app`, `~/.local/bin/bandyt` y `~/.local/share/appl
 - **Actualizaciones con un clic**, firmadas. El motor web se actualiza solo.
 - **Bloqueador de anuncios** con las listas EasyList, EasyPrivacy y EasyList Spanish, unas 140.000 reglas que se actualizan solas. Se apaga del todo o en un sitio, desde el candado. Con clic derecho, «Ocultar este elemento» saca lo que moleste.
 - **Traducción de páginas en tu equipo**, con los modelos de Firefox y 37 idiomas. Cada idioma se descarga una vez, unos 25 MB. El texto no se envía a nadie, salvo que elijas «Abrir en Google Traductor».
+- **Importar desde Chrome, Firefox y similares:** marcadores e historial con un clic, en `bandyt:marcadores`. Las contraseñas entran por el archivo CSV que exporta el otro navegador; Bandyt ofrece borrarlo al terminar.
+- **PC y teléfono sincronizados:** marcadores, pestañas abiertas y «Enviar a», cifrados y sin servidores. Se vinculan con un código QR en `bandyt:dispositivos`.
+- **Pestañas a tu manera:** grupos con color (Ctrl+Mayús+G), al costado de la ventana o plegadas a iconos, y vista dividida con dos páginas juntas (Ctrl+Mayús+S).
+- **Modo lectura** (F9): deja solo el artículo, con letra, ancho y fondo a elección, y lo lee en voz alta marcando la frase.
 - **Extensiones de Chrome** (Manifest V3), que se mantienen al día.
 - **Contraseñas cifradas**, con el llavero del sistema o con una clave maestra. Un archivo cifrado las lleva a otro equipo junto con los marcadores.
 - **Impresión** en papel o PDF, con selección de páginas, copias y doble faz.
@@ -84,6 +88,9 @@ Borrá `~/.local/share/bandyt-app`, `~/.local/bin/bandyt` y `~/.local/share/appl
 - **Acceso a Google:** funciona en Linux, pero Google decide qué navegadores acepta y puede cambiarlo. En Android suele bloquearlo: ahí está «Abrir en otro navegador».
 - **Anuncios:** los de video de YouTube y otros que vienen mezclados con el contenido pueden pasar. Las reglas que necesitan modificar el código de la página no se admiten.
 - **Traducción:** es automática y puede equivocarse. Mientras traduce usa unos 650 MB, que se liberan a los 30 segundos. Entre dos idiomas que no son inglés pasa por el inglés y pierde algo de calidad.
+- **Sincronización:** el teléfono y la PC tienen que estar en la misma red, con Bandyt abierto en los dos. No pasa historial ni contraseñas. Se probó con el código de la app de Android contra Bandyt, todavía no con un teléfono real.
+- **Importar:** se probó con perfiles de prueba, no con cada versión de cada navegador.
+- **Voz del modo lectura:** es la del sistema. En Linux usa `speech-dispatcher` o `espeak-ng`, que suenan robóticas.
 - **Motor:** es Chromium 140 con correcciones de seguridad posteriores, la base que usa Qt. En páginas muy cargadas de código, un Chromium más nuevo es más rápido: está medido en [Rendimiento](docs/RENDIMIENTO.md).
 - **Video protegido:** no se probó con cada servicio, y la calidad puede quedar limitada.
 - **Extensiones:** algunas usan funciones de Chrome que el motor no tiene.
@@ -95,4 +102,4 @@ Borrá `~/.local/share/bandyt-app`, `~/.local/bin/bandyt` y `~/.local/share/appl
 
 ## Licencia
 
-[MIT](LICENSE). El motor es Qt WebEngine (LGPL v3), basado en Chromium, y se descarga aparte durante la instalación. El traductor es Bergamot (MPL 2.0) y las listas de anuncios son de EasyList (GPLv3 o CC BY-SA); los modelos y las listas se descargan de sus autores. La tipografía Onest usa la licencia OFL, incluida en `assets/fonts`. Quickzap tiene su [repositorio propio](https://github.com/Enzo-sh/Quickzap).
+[MIT](LICENSE). El motor es Qt WebEngine (LGPL v3), basado en Chromium, y se descarga aparte durante la instalación. El modo lectura usa Readability, de Mozilla (Apache 2.0). El traductor es Bergamot (MPL 2.0) y las listas de anuncios son de EasyList (GPLv3 o CC BY-SA); los modelos y las listas se descargan de sus autores. La tipografía Onest usa la licencia OFL, incluida en `assets/fonts`. Quickzap tiene su [repositorio propio](https://github.com/Enzo-sh/Quickzap).

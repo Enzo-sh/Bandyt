@@ -29,6 +29,31 @@ void HistoryStore::addVisit(const QUrl &url, const QString &title)
     emit visitAdded();
 }
 
+int HistoryStore::addMany(const QList<Importer::Visit> &visits)
+{
+    int added = 0;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    m_db->transaction();
+    for (const auto &v : visits) {
+        if (!isRecordable(v.url) || v.at <= 0 || v.at > now)
+            continue;
+        const QString u = key(v.url);
+        m_db->query("INSERT INTO urls(url,title,visits,last_visit) VALUES(?,?,0,?) ON CONFLICT(url) DO UPDATE SET"
+                    " last_visit=max(last_visit,excluded.last_visit), title=CASE WHEN title='' THEN excluded.title ELSE title END",
+                    {u, v.title.isNull() ? QString("") : v.title, v.at});
+        auto q = m_db->query("INSERT INTO visits(url_id,at) SELECT id,? FROM urls WHERE url=? AND NOT EXISTS(SELECT 1 FROM visits WHERE url_id=urls.id AND at=?)", {v.at, u, v.at});
+        if (q.numRowsAffected() > 0) {
+            m_db->query("UPDATE urls SET visits=visits+1 WHERE url=?", {u});
+            ++added;
+        }
+    }
+    m_db->query("DELETE FROM urls WHERE visits<=0");
+    m_db->commit();
+    if (added)
+        emit changed();
+    return added;
+}
+
 void HistoryStore::setTitle(const QUrl &url, const QString &title)
 {
     if (!title.isEmpty() && isRecordable(url))

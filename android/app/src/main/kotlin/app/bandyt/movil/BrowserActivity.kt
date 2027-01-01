@@ -92,6 +92,10 @@ abstract class BrowserActivity : Activity() {
     private lateinit var findCount: TextView
     private lateinit var suggestionsHost: ScrollView
     private lateinit var voice: ImageView
+    private lateinit var readButton: ImageView
+    private lateinit var readerBar: LinearLayout
+    private lateinit var playButton: ImageView
+    private var speech: Reader.Voice? = null
     private lateinit var homeButton: NavButton
     private lateinit var searchButton: NavButton
     private lateinit var tabsButton: NavButton
@@ -119,6 +123,7 @@ abstract class BrowserActivity : Activity() {
         else if (tabs.isEmpty()) open("")
         else show(index.coerceIn(0, tabs.size - 1))
         offerCrashReport()
+        linkFrom(intent)
         if (!isPrivate) Updates.daily(this) { f ->
             ask("Hay una versión nueva de Bandyt", "Podés pasar a la ${f.version}. Tus pestañas y marcadores se conservan.", "Actualizar", "Más tarde", look = look) { startActivity(Intent(this, UpdateActivity::class.java)) }
         }
@@ -126,6 +131,7 @@ abstract class BrowserActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        linkFrom(intent)
         target(intent)?.let { closePanels(); open(it) }
     }
 
@@ -149,10 +155,85 @@ abstract class BrowserActivity : Activity() {
         tabs.firstOrNull { it.web != null }?.web?.resumeTimers() // vale para todo el proceso
         tabs.forEach { t -> t.web?.let { CookieManager.getInstance().setAcceptThirdPartyCookies(it, prefs.thirdPartyCookies) } }
         if (tab?.isStart == true) render()
+        sync(false)
+    }
+
+    // ---------- Sincronizar con la PC ----------
+    private fun openTabs() = tabs.filter { it.url.startsWith("http") }.map { Entry(it.url, it.title) }
+
+    private fun sync(force: Boolean) {
+        if (isPrivate) return
+        Sync.run(this, openTabs(), force) { got ->
+            if (isDestroyed) return@run
+            if (got == null) { if (force) toast("No se encontró a ${Sync.name(this)}. Tiene que estar prendida, con Bandyt abierto y en la misma red."); return@run }
+            got.forEach { e -> tabs.add(Tab(e.url, e.title)) }
+            showAddress()
+            if (got.isNotEmpty()) toast(if (got.size == 1) "Llegó una página desde ${Sync.name(this)}" else "Llegaron ${got.size} páginas desde ${Sync.name(this)}")
+            else if (force) toast("Al día con ${Sync.name(this)}")
+            if (tab?.isStart == true && !address.hasFocus()) render()
+        }
+    }
+
+    private fun linkFrom(i: Intent?) { if (!isPrivate && i?.action == Intent.ACTION_VIEW && i.data?.scheme == "bandyt") link(i.dataString ?: "") }
+
+    private fun link(text: String) {
+        val (address, once) = Link.parse(text) ?: return toast("Ese enlace no sirve para vincular. Generá otro en la PC.")
+        ask("¿Vincular con tu PC?", "Van a compartir marcadores y pestañas con la PC que está en $address. Hacelo solo si acabás de escanear el código en tu pantalla.", "Vincular", look = look) {
+            toast("Ahora aceptá en la PC")
+            Sync.pair(this, address, once) { error ->
+                if (isDestroyed) return@pair
+                if (error != null) toast(error) else { toast("Vinculado con ${Sync.name(this)}"); sync(true) }
+            }
+        }
+    }
+
+    private fun sendToPc(url: String, title: String) {
+        Sync.send(this, url, title)
+        toast("Se abre en ${Sync.name(this)} al sincronizar")
+        sync(true)
+    }
+
+    private fun pcTabs() {
+        val list = Sync.tabs(this)
+        sheet(look, "Abierto en ${Sync.name(this)}", list.take(60).map { e -> Item(R.drawable.ic_window, e.title.ifEmpty { e.url }, Address.pretty(e.url)) { open(e.url) } } +
+            Item(R.drawable.ic_reload, "Sincronizar ahora", if (Sync.last(this) == 0L) "Todavía no se sincronizó" else "Última vez: " + android.text.format.DateUtils.getRelativeTimeSpanString(Sync.last(this))) { sync(true) })
+    }
+
+    // ---------- Modo lectura ----------
+    private fun readerStyle() = prefs.reader.let { if (it.tone.isEmpty()) Reader.Style(it.size, if (look.dark) "oscuro" else "claro", it.serif, it.rate) else it }
+    private fun restyle(s: Reader.Style) { prefs.reader = s; tab?.web?.let { Reader.style(it, s) } }
+
+    private fun openReader() {
+        val t = tab ?: return
+        val w = t.web ?: return
+        Reader.open(w, readerStyle()) { ok -> if (t.web === w) { t.reading = ok; if (!ok) toast("No se encontró un artículo en esta página"); if (t === tab) showAddress() } }
+    }
+
+    private fun closeReader() {
+        val t = tab ?: return
+        speech?.stop()
+        t.reading = false
+        t.web?.let { Reader.close(it) }
+        showAddress()
+    }
+
+    private fun speak() {
+        val w = tab?.web ?: return
+        val v = speech ?: Reader.Voice(this) { playButton.setImageResource(if (speech?.speaking == true) R.drawable.ic_stop else R.drawable.ic_play) }.also { speech = it }
+        if (v.speaking) v.stop() else v.start(w, readerStyle().rate) { toast(it) }
+    }
+
+    private fun readerMenu() {
+        val s = readerStyle()
+        sheet(look, "Modo lectura", listOf("claro" to "Fondo claro", "sepia" to "Fondo sepia", "oscuro" to "Fondo oscuro").map { (id, name) -> Item(0, name, on = s.tone == id) { restyle(Reader.Style(s.size, id, s.serif, s.rate)) } } +
+            Item(R.drawable.ic_letter, "Letra con remates", on = s.serif) { restyle(Reader.Style(s.size, s.tone, !s.serif, s.rate)) } +
+            Item(R.drawable.ic_gauge, "Velocidad de la voz", "${s.rate}×") { choose(look, "Velocidad de la voz", listOf(0.8f, 1f, 1.25f, 1.5f, 2f).map { r -> "$r×" to { restyle(Reader.Style(s.size, s.tone, s.serif, r)); if (speech?.speaking == true) tab?.web?.let { speech?.start(it, r) { m -> toast(m) } } } }, "${s.rate}×") })
     }
 
     override fun onPause() {
         super.onPause()
+        // Con la pantalla apagada sigue leyendo; al pasar a otra aplicación, se calla.
+        if ((getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive) speech?.stop()
         tab?.web?.let { it.onPause(); it.pauseTimers() } // en segundo plano no gasta batería
         save()
         if (!isPrivate) CookieManager.getInstance().flush()
@@ -164,6 +245,7 @@ abstract class BrowserActivity : Activity() {
     }
 
     override fun onDestroy() {
+        speech?.end()
         tabs.forEach { it.web?.let { w -> (w.parent as? ViewGroup)?.removeView(w); w.destroy() }; it.web = null }
         super.onDestroy()
     }
@@ -209,7 +291,7 @@ abstract class BrowserActivity : Activity() {
                 if (action == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER) { go(text.toString()); true } else false
             }
             setOnFocusChangeListener { _, on ->
-                if (on) { setText(tab?.url ?: ""); suggest(""); reload.visibility = View.GONE; voice.visibility = View.VISIBLE; post { selectAll() } }
+                if (on) { setText(tab?.url ?: ""); suggest(""); reload.visibility = View.GONE; readButton.visibility = View.GONE; voice.visibility = View.VISIBLE; post { selectAll() } }
                 else { suggestionsHost.visibility = View.GONE; showAddress() }
             }
             addTextChangedListener(object : TextWatcher {
@@ -220,7 +302,8 @@ abstract class BrowserActivity : Activity() {
         }
         reload = icon(R.drawable.ic_reload, look, "Recargar", look.soft) { tab?.let { t -> if (t.progress < 100) t.web?.stopLoading() else reloadTab() } }
         voice = icon(R.drawable.ic_mic, look, "Buscar por voz", look.soft) { listen() }
-        val pill = row(lock, address.also { it.layoutParams = box(0, dp(48), 1f) }, reload, voice).apply { background = rounded(look.field, dp(24), look.line, dp(1)) }
+        readButton = icon(R.drawable.ic_read, look, "Modo lectura", look.accentInk) { if (tab?.reading == true) closeReader() else openReader() }
+        val pill = row(lock, address.also { it.layoutParams = box(0, dp(48), 1f) }, readButton, reload, voice).apply { background = rounded(look.field, dp(24), look.line, dp(1)) }
         val bar = FrameLayout(this).apply { setPadding(dp(12), dp(8), dp(12), dp(7)); addView(pill, FrameLayout.LayoutParams(FILL, dp(48))) }
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100; progressTintList = android.content.res.ColorStateList.valueOf(look.accent); visibility = View.INVISIBLE
@@ -253,7 +336,12 @@ abstract class BrowserActivity : Activity() {
         for (i in 0 until bottom.childCount) bottom.getChildAt(i).layoutParams = box(0, dp(62), 1f)
 
         val middle = FrameLayout(this).apply { addView(stage, FrameLayout.LayoutParams(FILL, FILL)); addView(suggestionsHost, FrameLayout.LayoutParams(FILL, FILL)) }
-        main = column(top, middle.also { it.layoutParams = box(FILL, 0, 1f) }, bottom).apply { setBackgroundColor(look.frame) }
+        playButton = icon(R.drawable.ic_play, look, "Escuchar", look.accentInk) { speak() }
+        readerBar = row(playButton, icon(R.drawable.ic_minus, look, "Letra más chica") { readerStyle().let { if (it.size > Reader.sizes.first) restyle(Reader.Style(it.size - 1, it.tone, it.serif, it.rate)) } },
+            icon(R.drawable.ic_plus, look, "Letra más grande") { readerStyle().let { if (it.size < Reader.sizes.last) restyle(Reader.Style(it.size + 1, it.tone, it.serif, it.rate)) } },
+            icon(R.drawable.ic_settings, look, "Opciones de lectura") { readerMenu() }, icon(R.drawable.ic_close, look, "Salir del modo lectura") { closeReader() }).apply { setBackgroundColor(look.raised); visibility = View.GONE }
+        for (i in 0 until readerBar.childCount) readerBar.getChildAt(i).layoutParams = box(0, dp(50), 1f)
+        main = column(top, middle.also { it.layoutParams = box(FILL, 0, 1f) }, readerBar, bottom).apply { setBackgroundColor(look.frame) }
         root = FrameLayout(this).apply { isFocusable = true; isFocusableInTouchMode = true; addView(main, FrameLayout.LayoutParams(FILL, FILL)) }
         // Con el teclado abierto, la barra de abajo deja su lugar.
         root.viewTreeObserver.addOnGlobalLayoutListener {
@@ -274,6 +362,8 @@ abstract class BrowserActivity : Activity() {
         lock.imageTintList = android.content.res.ColorStateList.valueOf(if (t.isStart || secure) look.soft else look.warn)
         top.visibility = if (t.isStart) View.GONE else View.VISIBLE
         reload.visibility = View.VISIBLE
+        readButton.visibility = if (!t.isStart && t.problem == null && (t.article || t.reading)) View.VISIBLE else View.GONE
+        readerBar.visibility = if (t.reading && t.problem == null && !t.isStart) View.VISIBLE else View.GONE
         voice.visibility = View.GONE
         reload.setImageResource(if (t.progress < 100) R.drawable.ic_close else R.drawable.ic_reload)
         progress.progress = t.progress
@@ -434,6 +524,7 @@ abstract class BrowserActivity : Activity() {
     private fun show(i: Int) {
         val next = tabs.getOrNull(i) ?: return
         val old = tab
+        if (old !== next) speech?.stop()
         if (old !== next && old != null) { snapshot(old); old.web?.onPause() }
         closeFinder()
         index = i
@@ -456,6 +547,7 @@ abstract class BrowserActivity : Activity() {
         val w = t.web ?: return
         t.state = Bundle().also { w.saveState(it) }
         t.web = null
+        t.reading = false
         t.progress = 100
         (w.parent as? ViewGroup)?.removeView(w)
         w.destroy()
@@ -632,6 +724,7 @@ abstract class BrowserActivity : Activity() {
             closePanels() -> {}
             address.hasFocus() -> { hideKeyboard(); dropFocus() }
             finder.visibility == View.VISIBLE -> closeFinder()
+            tab?.reading == true -> closeReader()
             goBack() -> {}
             isPrivate -> finishAndRemoveTask()
             else -> moveTaskToBack(true)
@@ -687,6 +780,7 @@ abstract class BrowserActivity : Activity() {
             when (request.url.scheme?.lowercase()) {
                 "http", "https" -> {}
                 "about", "blob", "data" -> return false
+                "bandyt" -> { if (!isPrivate && request.hasGesture()) link(url); return true }
                 else -> { external(url, request.hasGesture()); return true }
             }
             val host = Address.host(url)
@@ -713,6 +807,8 @@ abstract class BrowserActivity : Activity() {
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             t.pageHost = Address.host(url)
             t.blocked.set(0)
+            t.article = false
+            if (t.reading) { t.reading = false; if (t === tab) speech?.stop() }
             t.icon = null
             t.progress = 5
             if (url != "about:blank") t.url = url
@@ -725,6 +821,7 @@ abstract class BrowserActivity : Activity() {
             if (t.problem == null) t.upgrading = ""
             t.title = view.title ?: ""
             if (t === tab) showAddress()
+            if (url.startsWith("http") && t.problem == null) Reader.probe(view) { yes -> if (t.web === view && view.url == url) { t.article = yes; if (t === tab) showAddress() } }
             // Muchos anuncios llegan después de la página: se revisa dos veces más y listo.
             clean(view, url, false)
             for (wait in longArrayOf(1500, 5000)) Filter.later(wait) { if (t.web === view && view.url == url) clean(view, url, false) }
@@ -954,7 +1051,7 @@ abstract class BrowserActivity : Activity() {
         if (!t.isStart) {
             val saved = store.isBookmarked(t.url)
             quick.add(Item(R.drawable.ic_forward, "Adelante") { t.web?.let { if (it.canGoForward()) it.goForward() else toast("No hay página siguiente") } })
-            quick.add(Item(if (saved) R.drawable.ic_star_fill else R.drawable.ic_star, if (saved) "Guardada" else "Guardar", on = saved) { if (saved) store.removeBookmark(t.url) else store.bookmark(t.url, t.title.ifEmpty { Address.pretty(t.url) }); toast(if (saved) "Marcador quitado" else "Guardado en marcadores") })
+            quick.add(Item(if (saved) R.drawable.ic_star_fill else R.drawable.ic_star, if (saved) "Guardada" else "Guardar", on = saved) { if (saved) store.removeBookmark(t.url) else store.bookmark(t.url, t.title.ifEmpty { Address.pretty(t.url) }); toast(if (saved) "Marcador quitado" else "Guardado en marcadores"); Filter.later(3000) { if (!isDestroyed) sync(false) } })
             quick.add(Item(R.drawable.ic_share, "Compartir") { share(t.url) })
             quick.add(Item(R.drawable.ic_reload, "Recargar") { reloadTab() })
         }
@@ -963,10 +1060,13 @@ abstract class BrowserActivity : Activity() {
         if (!isPrivate) {
             items.add(Item(R.drawable.ic_bookmark, "Marcadores") { library(LibraryActivity.BOOKMARKS) })
             items.add(Item(R.drawable.ic_history, "Historial") { library(LibraryActivity.HISTORY) })
+            if (Sync.linked(this)) items.add(Item(R.drawable.ic_laptop, "Abierto en ${Sync.name(this)}") { pcTabs() })
         }
         items.add(Item(R.drawable.ic_download, "Descargas") { try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (e: ActivityNotFoundException) { toast("Abrí la aplicación Archivos") } })
         if (!t.isStart) {
             items.add(Item(R.drawable.ic_text, "Buscar en la página") { finder.visibility = View.VISIBLE; findText.requestFocus(); (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(findText, 0) })
+            items.add(Item(R.drawable.ic_read, "Modo lectura", on = t.reading) { if (t.reading) closeReader() else openReader() })
+            if (!isPrivate && Sync.linked(this)) items.add(Item(R.drawable.ic_laptop, "Enviar a ${Sync.name(this)}") { sendToPc(t.url, t.title) })
             if (Address.translated(t.url, "es") != null) items.add(Item(R.drawable.ic_translate, "Traducir página") { translate(t) })
             items.add(Item(R.drawable.ic_screen, "Versión de escritorio", on = t.desktop) { t.desktop = !t.desktop; t.web?.let { it.settings.userAgentString = agent(t, t.url); it.reload() } })
             items.add(Item(R.drawable.ic_print, "Imprimir o guardar PDF") { t.web?.let { w -> (getSystemService(Context.PRINT_SERVICE) as PrintManager).print(t.title.ifEmpty { "Bandyt" }, w.createPrintDocumentAdapter(t.title.ifEmpty { "Bandyt" }), PrintAttributes.Builder().build()) } })
@@ -1056,6 +1156,7 @@ abstract class BrowserActivity : Activity() {
             if (!isPrivate && Build.VERSION.SDK_INT >= 28) options.add(Item(R.drawable.ic_mask, "Abrir en ventana privada") { openPrivate(link) })
             options.add(Item(R.drawable.ic_copy, "Copiar enlace") { copy(link) })
             options.add(Item(R.drawable.ic_share, "Compartir enlace") { share(link) })
+            if (!isPrivate && Sync.linked(this)) options.add(Item(R.drawable.ic_laptop, "Enviar a ${Sync.name(this)}") { sendToPc(link, "") })
         }
         if (image != null && image.startsWith("http")) {
             options.add(Item(R.drawable.ic_image, "Abrir imagen") { open(image) })

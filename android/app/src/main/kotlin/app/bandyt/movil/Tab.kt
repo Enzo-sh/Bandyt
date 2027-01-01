@@ -20,6 +20,9 @@ class Tab(var url: String = "", var title: String = "") {
     @Volatile var pageHost = ""
     /** Pedidos bloqueados en la página visible. */
     val blocked = java.util.concurrent.atomic.AtomicInteger()
+    /** La página parece un artículo, y si está abierta en modo lectura. */
+    var article = false
+    var reading = false
     val isStart get() = url.isEmpty()
 }
 

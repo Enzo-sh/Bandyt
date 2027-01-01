@@ -167,6 +167,8 @@
             on = true; token = t; missing = 0;
             push(extras());
             if (document.body) add(document.body);
+            const reader = document.querySelector('bandyt-lectura'); // en modo lectura, lo que se ve es esto
+            if (reader) add(reader);
             watcher.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
             pump();
         },

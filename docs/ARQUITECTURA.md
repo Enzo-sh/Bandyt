@@ -20,8 +20,9 @@ ui/            Interfaz (QML)
 src/app/       Arranque, instancia única, iconos
 src/engine/    Perfiles, permisos, descargas, extensiones, anuncios, traducción y sitios peligrosos
 src/assistant/ Quickzap: encendido, conversación, correcciones y descarga del modelo
-src/platform/  Fondo translúcido, memoria y CPU, placa de video, llavero, actualizador
-src/core/      Pestañas, sesión, historial, marcadores, contraseñas, ajustes, direcciones
+src/platform/  Voz, fondo translúcido, memoria y CPU, placa de video, llavero, actualizador
+src/sync/      Vínculo y sincronización con el teléfono, código QR
+src/core/      Pestañas y grupos, importación, sesión, historial, marcadores, contraseñas, ajustes, direcciones
 scripts/       Instalación y armado del motor
 ```
 
@@ -39,6 +40,10 @@ scripts/       Instalación y armado del motor
 - **Extensiones.** El motor las instala siempre en una carpeta nueva y las carga apagadas en cada inicio. Bandyt les pone la clave del autor, que fija su identificador, las actualiza en su misma carpeta y recuerda cuáles apagaste.
 - **Anuncios.** `AdFilter` compila las listas a tablas ordenadas, fuera del hilo de la interfaz, y no cambia más. `RequestFilter` lo consulta en cada pedido. `assets/scripts/pagina.js` manda las clases e ids que usa la página y recibe solo los que hay que ocultar: los 13.000 selectores genéricos nunca llegan al sitio.
 - **Traducción.** `assets/scripts/traducir.js` parte la página en frases y las pide cuando están cerca de verse. `Translator` las traduce en una página sin ventana, con su propio perfil en memoria y un esquema (`bandyt-traductor:`) que ningún sitio puede abrir. Cada modelo se compara con la huella que publica Mozilla.
+- **Grupos y vista dividida.** Viven en `TabModel`: las pestañas de un grupo están siempre juntas y cada una sabe cuál es su pareja. La barra de arriba y la del costado dibujan lo mismo.
+- **Importar.** `Importer` lee una copia de la base del otro navegador, nunca la original. No descifra sus contraseñas, aunque en Linux se podría: es lo que hace un programa que las roba. Se usa la exportación oficial.
+- **Sincronización.** La PC atiende al teléfono en la red local; no hay nada en el medio. Gana el último cambio de cada marcador, y los borrados se recuerdan para que no vuelvan. Las horas se corrigen con la diferencia entre los dos relojes. Si no hay teléfonos vinculados, no se abre ningún puerto. Protocolo en `src/sync/Sync.h`.
+- **Modo lectura.** `lectura.js` muestra el artículo encima de la página, que queda intacta debajo. Es el mismo archivo en Android.
 - **Placa de video.** Con una dedicada se dibuja en la placa y se usa más memoria de video. Si Bandyt se cae en los primeros 15 segundos, la vez siguiente abre en modo compatible.
 - **Sandbox obligatorio.** Bandyt nunca lo desactiva. Si el sistema lo impide, el instalador explica cómo autorizarlo.
 - **Identificación.** Se quita `QtWebEngine` del agente de usuario, porque muchos sitios rechazan navegadores que no reconocen. La excepción son `accounts.google.com` y `accounts.youtube.com`: comparan esa identificación con otras señales y rechazan a quien dice ser Chrome sin serlo, así que ahí va la real, por red y en JavaScript. Tras una redirección el motor no deja cambiarla, y por eso Bandyt vuelve a entrar directo.
@@ -56,4 +61,4 @@ cmake --build obra
 ctest --test-dir obra
 ```
 
-Pruebas de interfaz (X11, con `xdotool`): `tests/e2e/prueba.py`, `tests/e2e/funciones.py`, `tests/e2e/memoria.py`, `tests/e2e/buscador.py`, `tests/e2e/novedades.py`, `tests/e2e/anuncios.py`, `tests/e2e/traduccion.py` y `tests/e2e/estabilidad.py`; el sitio de prueba es `tests/e2e/sitio.py`.
+Pruebas de interfaz (X11, con `xdotool`): `tests/e2e/prueba.py`, `tests/e2e/funciones.py`, `tests/e2e/memoria.py`, `tests/e2e/buscador.py`, `tests/e2e/novedades.py`, `tests/e2e/anuncios.py`, `tests/e2e/traduccion.py`, `tests/e2e/organizar.py`, `tests/e2e/sincronizar.py` (necesita compilar `android/pruebas/Telefono.kt`) y `tests/e2e/estabilidad.py`; el sitio de prueba es `tests/e2e/sitio.py`.

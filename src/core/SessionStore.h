@@ -22,6 +22,8 @@ public:
     // Congela la sesión: lo que haya ahora es lo que se va a restaurar.
     Q_INVOKABLE void finish();
     void save();
+    // Direcciones abiertas en las ventanas normales: [{u, t}].
+    QJsonArray openTabs() const;
 
 private:
     QString m_path;

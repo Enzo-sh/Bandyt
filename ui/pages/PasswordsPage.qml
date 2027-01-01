@@ -82,7 +82,7 @@ PageShell {
     }
     Component.onDestruction: pass.text = ""
     FileDialog { id: importer; title: "Importar contraseñas"; currentFolder: Downloads.directoryUrl(); nameFilters: ["CSV (*.csv)"]
-        onAccepted: { const file = selectedFile; page.opened(() => { const n = Vault.importCsv(file); page.browser.toast(n < 0 ? Vault.error || "El archivo no tiene el formato esperado" : "Se importaron " + n + ". Borrá el CSV: las contiene sin cifrar.") }) } }
+        onAccepted: page.browser.importPasswords(selectedFile) }
     // ---- copia cifrada para otro equipo ----
     Card {
         id: backup

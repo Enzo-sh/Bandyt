@@ -81,4 +81,25 @@ void Database::migrate()
         query("PRAGMA user_version=2");
         commit();
     }
+    if (version < 3) {
+        // Para sincronizar: cuándo cambió cada marcador y cuáles se borraron. Lo llevan los
+        // disparadores, así ningún camino del programa se lo puede olvidar.
+        const QString now = "CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)";
+        transaction();
+        query("ALTER TABLE bookmarks ADD COLUMN changed INTEGER NOT NULL DEFAULT 0");
+        query("UPDATE bookmarks SET changed=created");
+        query("CREATE TABLE bookmarks_gone(url TEXT PRIMARY KEY, at INTEGER NOT NULL)");
+        query("CREATE TRIGGER bookmarks_added AFTER INSERT ON bookmarks BEGIN"
+              " UPDATE bookmarks SET changed=" + now + " WHERE id=NEW.id AND changed=0;"
+              " DELETE FROM bookmarks_gone WHERE url=NEW.url; END");
+        query("CREATE TRIGGER bookmarks_edited AFTER UPDATE OF url,title,folder ON bookmarks"
+              " WHEN OLD.url<>NEW.url OR OLD.title<>NEW.title OR OLD.folder<>NEW.folder BEGIN"
+              " UPDATE bookmarks SET changed=" + now + " WHERE id=NEW.id;"
+              " INSERT OR REPLACE INTO bookmarks_gone(url,at) SELECT OLD.url," + now + " WHERE OLD.url<>NEW.url;"
+              " DELETE FROM bookmarks_gone WHERE url=NEW.url; END");
+        query("CREATE TRIGGER bookmarks_removed AFTER DELETE ON bookmarks BEGIN"
+              " INSERT OR REPLACE INTO bookmarks_gone(url,at) VALUES(OLD.url," + now + "); END");
+        query("PRAGMA user_version=3");
+        commit();
+    }
 }

@@ -147,6 +147,14 @@ Rectangle {
             }
         }
         IconButton {
+            readonly property var page: bar.browser.web
+            visible: !bar.internal && !bar.editing && !!page && !page.failure && (page.article || page.reading !== null)
+            width: 28; height: bar.height - 6; iconSize: 17; iconName: "read"
+            checked: !!page && page.reading !== null
+            hint: checked ? "Salir del modo lectura (F9)" : "Modo lectura (F9)"
+            onClicked: bar.browser.toggleReader()
+        }
+        IconButton {
             readonly property var web: bar.browser.web
             visible: !bar.internal && !bar.editing && !!web && !web.failure && (!!web.translation || (web.foreign && Settings.translateOffer))
             width: 28; height: bar.height - 6; iconSize: 17; iconName: "translate"

@@ -84,6 +84,28 @@ QStringList BookmarkStore::folders() const
     return out;
 }
 
+int BookmarkStore::addMany(const QList<Importer::Mark> &marks)
+{
+    if (marks.isEmpty())
+        return 0;
+    int added = 0;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    m_db->transaction();
+    for (const auto &m : marks) {
+        if (idFor(m.url))
+            continue;
+        m_db->query("INSERT INTO bookmarks(url,title,folder,position,created) VALUES(?,?,?,"
+                    "(SELECT coalesce(max(position),0)+1 FROM bookmarks),?)",
+                    {m.url.toString(), m.title.isEmpty() ? m.url.toString() : m.title, m.folder.isNull() ? QString("") : m.folder,
+                     m.at > 0 ? std::min(m.at, now) : now});
+        ++added;
+    }
+    m_db->commit();
+    if (added)
+        touch();
+    return added;
+}
+
 static QString unescape(QString s)
 {
     return s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&");
@@ -99,9 +121,7 @@ int BookmarkStore::importHtml(const QUrl &file)
         QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
     QStringList stack;
     QString pending;
-    int added = 0;
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    m_db->transaction();
+    QList<Importer::Mark> marks;
     auto it = token.globalMatch(html);
     while (it.hasNext()) {
         const auto m = it.next();
@@ -118,19 +138,11 @@ int BookmarkStore::importHtml(const QUrl &file)
                 stack.removeLast();
         } else {
             const QUrl url(unescape(m.captured(3)));
-            if ((url.scheme() != "http" && url.scheme() != "https" && url.scheme() != "file") || idFor(url))
-                continue;
-            const QString title = unescape(m.captured(4));
-            m_db->query("INSERT INTO bookmarks(url,title,folder,position,created) VALUES(?,?,?,"
-                        "(SELECT coalesce(max(position),0)+1 FROM bookmarks),?)",
-                        {url.toString(), title.isEmpty() ? url.toString() : title,
-                         stack.isEmpty() || stack.last().isNull() ? QString("") : stack.last(), now});
-            ++added;
+            if (url.scheme() == "http" || url.scheme() == "https" || url.scheme() == "file")
+                marks << Importer::Mark{url, unescape(m.captured(4)), stack.isEmpty() ? QString() : stack.last(), 0};
         }
     }
-    m_db->commit();
-    touch();
-    return added;
+    return addMany(marks);
 }
 
 bool BookmarkStore::exportHtml(const QUrl &file) const

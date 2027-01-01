@@ -19,6 +19,15 @@ struct Tab
     qint64 pid = 0;
     qint64 lastActive = 0;
     qint64 openerId = 0;
+    int group = 0;   // 0: sin grupo
+    int partner = 0; // la otra pestaña de una vista dividida
+};
+
+struct TabGroup
+{
+    int id = 0;
+    QString name, color;
+    bool collapsed = false;
 };
 
 struct SuspendRules
@@ -41,10 +50,12 @@ class TabModel : public QAbstractListModel
     Q_PROPERTY(int currentId READ currentId WRITE activate NOTIFY currentChanged)
     Q_PROPERTY(int currentIndex READ currentIndex NOTIFY currentChanged)
     Q_PROPERTY(int pinnedCount READ pinnedCount NOTIFY countChanged)
+    Q_PROPERTY(int splitId READ splitId NOTIFY splitChanged) // pareja de la actual, o 0
+    Q_PROPERTY(QVariantList groupList READ groups NOTIFY groupsChanged)
     Q_PROPERTY(bool canReopen READ canReopen NOTIFY closedChanged)
 public:
     enum Role { TabId = Qt::UserRole + 1, Url, Title, Icon, Loading, Pinned, Audible, Muted, Life, Zoom, Pid,
-                KeepAlive, Current };
+                KeepAlive, Current, GroupId, GroupName, GroupColor, GroupFirst, GroupCollapsed, GroupSize, Partner };
     explicit TabModel(QObject *parent = nullptr) : QAbstractListModel(parent) {}
 
     int count() const { return int(m_tabs.size()); }
@@ -74,6 +85,21 @@ public:
     Q_INVOKABLE QVariant get(int id, const QString &role) const;
     Q_INVOKABLE int idAt(int index) const { return index >= 0 && index < count() ? m_tabs[index].id : 0; }
     Q_INVOKABLE int indexOf(int id) const;
+    // ---- Grupos. Sus pestañas están siempre juntas. ----
+    Q_INVOKABLE int createGroup(int id, const QString &name = {});
+    Q_INVOKABLE void addToGroup(int id, int group);
+    Q_INVOKABLE void ungroup(int id);
+    Q_INVOKABLE void dissolveGroup(int group);
+    Q_INVOKABLE void closeGroup(int group);
+    Q_INVOKABLE void setGroup(int group, const QString &name, const QString &color);
+    Q_INVOKABLE void setCollapsed(int group, bool collapsed);
+    Q_INVOKABLE QVariantList groups() const; // [{id, name, color, collapsed, size}]
+
+    // ---- Vista dividida: dos pestañas vecinas que se ven a la vez. ----
+    int splitId() const;
+    Q_INVOKABLE void split(int id, int with);
+    Q_INVOKABLE void unsplit(int id);
+
     Q_INVOKABLE void forgetClosed() { m_closed.clear(); emit closedChanged(); }
 
     // Decide qué pestañas congelar o descartar. Función pura: no toca el modelo.
@@ -88,6 +114,8 @@ signals:
     void countChanged();
     void currentChanged();
     void closedChanged();
+    void splitChanged();
+    void groupsChanged();
     void emptied();
     void sessionDirty();
     void aboutToClose(int id);
@@ -96,6 +124,13 @@ private:
     Tab *find(int id);
     void notify(int row, QList<int> roles = {});
     void removeAt(int row);
+    TabGroup *findGroup(int id);
+    const TabGroup *findGroup(int id) const { return const_cast<TabModel *>(this)->findGroup(id); }
+    void relocate(int from, int to); // mueve sin revisar reglas
+    void settleGroup(int row);       // tras moverla, entra o sale del grupo según sus vecinas
+    void refreshGroups();
+    bool m_hadGroups = false;
+    QList<TabGroup> m_groups;
     QList<Tab> m_tabs;
     QList<QJsonObject> m_closed;
     int m_current = 0;

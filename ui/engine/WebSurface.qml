@@ -41,7 +41,7 @@ WebEngineView {
         // Guion de página (assets/scripts/pagina.js y traducir.js).
         function hide(address, names, first) { return Engine.ads.hide(address, names, first) }
         function holes(address, frames) { return Engine.ads.holes(address, frames) }
-        function language(address, code) { if (address === String(view.url)) view.languageSeen(code) }
+        function language(address, code, article) { if (address !== String(view.url)) return; view.article = article === true; view.languageSeen(code) }
         function translate(run, ids, texts) { view.translateTexts(run, ids, texts) }
         function translated(run, idle) { if (run === view.run) view.translating = !idle }
         function submitted(origin, user, password) {
@@ -104,6 +104,42 @@ WebEngineView {
         translation = null
         carried = null
         translating = false
+    }
+
+    // ---- Modo lectura ----
+    property bool article: false      // la página parece un artículo
+    property var reading: null        // { title, minutes, lang } mientras está abierto
+    readonly property string voice: "v" + tabId
+    readonly property var readerStyle: {
+        const base = { size: 19, width: 680, tone: Theme.dark ? "oscuro" : "claro", font: "sans", rate: 1 }
+        try { return Object.assign(base, JSON.parse(Settings.readerStyle || "{}")) } catch (e) { return base }
+    }
+    onReaderStyleChanged: if (reading) runJavaScript("__bandytLectura.estilo(" + JSON.stringify(readerStyle) + ")", WebEngineScript.ApplicationWorld)
+    function openReader() {
+        if (reading || failure) return
+        runJavaScript(Engine.script("readability") + "\n;" + Engine.script("lectura") + "\n__bandytLectura.abrir(" + JSON.stringify(readerStyle) + ")", WebEngineScript.ApplicationWorld, r => {
+            if (!r) return browser.toast("No se encontró un artículo en esta página")
+            reading = r
+            forceActiveFocus()
+        })
+    }
+    function closeReader() {
+        if (Speaker.owner === voice) Speaker.stop()
+        runJavaScript("globalThis.__bandytLectura && __bandytLectura.cerrar()", WebEngineScript.ApplicationWorld)
+        reading = null
+    }
+    function listen() {
+        runJavaScript("__bandytLectura.frases()", WebEngineScript.ApplicationWorld, r => {
+            if (!r || !r.texts.length) return browser.toast("No hay texto para leer")
+            Speaker.speak(voice, r.texts, r.from, translation ? translation.to : language || r.lang, readerStyle.rate)
+        })
+    }
+    Connections {
+        target: Speaker
+        enabled: view.reading !== null
+        function onReached(owner, index) { if (owner === view.voice) view.runJavaScript("__bandytLectura.marcar(" + index + ")", WebEngineScript.ApplicationWorld) }
+        function onSpeakingChanged() { if (!Speaker.speaking) view.runJavaScript("globalThis.__bandytLectura && __bandytLectura.marcar(-1)", WebEngineScript.ApplicationWorld) }
+        function onFailed() { view.browser.toast("La voz del sistema no respondió") }
     }
 
     // Oculta para siempre, en este sitio, el elemento de un punto de la página.
@@ -182,6 +218,7 @@ WebEngineView {
 
     Component.onDestruction: {
         Engine.translator.cancel("t" + tabId)
+        if (Speaker.owner === voice) Speaker.stop()
         if (devTools) devTools.close()
     }
 
@@ -229,6 +266,8 @@ WebEngineView {
             permissionQueue = []
             if (translation) { carried = translation; translation = null; translating = false; Engine.translator.cancel("t" + tabId) }
             language = ""
+            article = false
+            if (reading) { reading = null; if (Speaker.owner === voice) Speaker.stop() }
             loginForm = false
             logins = []
             dirty = false
@@ -266,7 +305,7 @@ WebEngineView {
                 break
             }
             typed = false
-            failure = { kind: "load", url: info.url, host: Urls.host(info.url), code: info.errorCode, text: info.errorString, domain: info.errorDomain }
+            failure = { kind: "load", url: info.url, host: Urls.host(info.url), code: info.errorCode, text: info.errorString.replace(/<[^>]*>|\$\d/g, "").trim(), domain: info.errorDomain }
             tabs.set(tabId, "url", info.url)
             tabs.set(tabId, "title", Urls.prettyHost(info.url) || String(info.url))
             tabs.set(tabId, "icon", "")

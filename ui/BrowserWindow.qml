@@ -32,6 +32,7 @@ Window {
     property string hoveredLink
     property bool assistantOpen: false
     property string pendingQuestion
+    property real splitRatio: 0.5
 
     width: Settings.windowWidth
     height: Settings.windowHeight
@@ -73,6 +74,24 @@ Window {
     function askInPanel(text) {
         assistantOpen = true
         assistantPanel.item.ask(text)
+    }
+    function newGroup(id) {
+        const g = tabModel.createGroup(id)
+        Qt.callLater(() => { const chip = (sideTabs ? side.item : strip).chipFor(g); if (chip) showGroupMenu(g, chip) })
+    }
+    function showGroupMenu(group, item) { groupMenu.openFor(group, item) }
+    function splitWith(id) { tabModel.split(tabModel.currentId, id) }
+    // Abre una dirección al lado de la página actual.
+    function openBeside(url) {
+        const now = tabModel.currentId
+        const id = tabModel.add(url, { openerId: now, background: true })
+        tabModel.split(now, id)
+        startTab(id)
+        return id
+    }
+    function toggleSplit() {
+        if (tabModel.splitId) tabModel.unsplit(tabModel.currentId)
+        else { const id = openBeside("bandyt:inicio"); tabModel.activate(id); Qt.callLater(focusAddress) }
     }
     function newTab() { openTab("bandyt:inicio") }
     function openInternal(url) {
@@ -118,6 +137,16 @@ Window {
     }
     function focusAddress() { navBar.focusAddress() }
     function focusPage() { if (web) web.forceActiveFocus(); else if (content) content.forceActiveFocus() }
+    function openImport() { importCard.start() }
+    function importPasswords(file) {
+        const run = () => {
+            const n = Vault.importCsv(file)
+            if (n < 0) return toast(Vault.error || "El archivo no tiene el formato esperado")
+            toast("Se importaron " + n + " contraseñas. El archivo las tiene sin cifrar.", "Borrar el archivo", () => toast(System.removeExport(file) ? "Archivo borrado" : "No se pudo borrar. Hacelo a mano."))
+        }
+        Vault.unlock() ? run() : Vault.master ? dialogHost.master(run) : toast(Vault.error)
+    }
+    function toggleReader() { if (web) web.reading ? web.closeReader() : web.openReader() }
     function openTranslate() { if (web) navBar.openTranslate() }
     function toast(text, action, callback) { toasts.show(text, action || "", callback || null) }
     function zoom(step) {
@@ -264,7 +293,7 @@ Window {
             active: win.sideTabs
             visible: active && !win.pageFullscreen
             anchors { top: bookmarkBar.bottom; bottom: parent.bottom; left: parent.left }
-            width: visible ? 232 : 0
+            width: visible && item ? item.implicitWidth : 0
             sourceComponent: SideTabs { browser: win }
         }
 
@@ -283,9 +312,20 @@ Window {
             Repeater {
                 id: viewHost
                 model: tabModel
-                TabContent {
-                    browser: win
-                    anchors.fill: stage
+                TabContent { browser: win }
+            }
+            Item { // divisor de la vista dividida
+                visible: tabModel.splitId !== 0 && !win.pageFullscreen
+                x: Math.round(stage.width * win.splitRatio) - 4
+                z: 4; width: 8; height: parent.height
+                Rectangle { anchors.centerIn: parent; width: 3; height: 36; radius: 1.5; color: grip.containsMouse || grip.pressed ? Theme.accent : Theme.textDim }
+                MouseArea {
+                    id: grip
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.SplitHCursor
+                    onPositionChanged: e => { if (pressed) win.splitRatio = Math.max(0.2, Math.min(0.8, mapToItem(stage, e.x, 0).x / stage.width)) }
+                    onDoubleClicked: win.splitRatio = 0.5
                 }
             }
             FindBar { id: findBar; browser: win; anchors { top: parent.top; right: parent.right; topMargin: 10; rightMargin: 18 } z: 5 }
@@ -308,7 +348,9 @@ Window {
     ResizeFrame { target: win; anchors.fill: parent; visible: !win.framed && !win.filled }
     PageMenu { id: pageMenu; browser: win }
     TabMenu { id: tabMenu; browser: win }
+    GroupMenu { id: groupMenu; browser: win }
     DialogHost { id: dialogHost; browser: win }
+    ImportCard { id: importCard; browser: win }
     Shortcuts { browser: win; navBar: navBar }
 
     FileDialog {
@@ -335,6 +377,24 @@ Window {
             if (win !== win.app.windows[win.app.windows.length - 1] && !win.active) return
             if (ok) win.toast("Se descargó " + name, "Ver", () => win.openInternal("bandyt:descargas"))
             else win.toast("Falló la descarga de " + name)
+        }
+    }
+    Connections {
+        target: Importer
+        enabled: win.active
+        function onFinished(marks, visits, error) {
+            win.toast(error && !marks && !visits ? "No se pudo importar. " + error.slice(0, 120)
+                : !marks && !visits ? "No había nada nuevo para traer" : "Se trajeron " + marks + " marcadores y " + visits + " visitas")
+        }
+    }
+    Connections {
+        target: Sync
+        enabled: win === win.app.lastNormal()
+        function onPairRequested(name) { dialogHost.confirmPairing(name); win.bringToFront() }
+        function onPaired(name) { win.toast(name + " quedó vinculado") }
+        function onArrived(url, title, from) {
+            const id = win.openTab(url, { background: true, title: title })
+            win.toast("Llegó una página desde " + from, "Ver", () => win.tabs.activate(id))
         }
     }
     Connections {

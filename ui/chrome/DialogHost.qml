@@ -150,6 +150,18 @@ Item {
         }
     }
 
+    // ---- vincular un teléfono ----
+    function confirmPairing(name) { push({ show: () => { phone.name = name; phone.open() } }) }
+    Card {
+        id: phone
+        property string name
+        title: "¿Vincular “" + name + "”?"
+        message: "Va a compartir con esta PC sus marcadores y pestañas. Aceptá solo si acabás de escanear el código."
+        acceptText: "Vincular"
+        onAccepted: { Sync.answer(true); host.done() }
+        onRejected: { Sync.answer(false); host.done() }
+    }
+
     // ---- instalar una extensión ----
     function confirmExtension(name, access) { push({ show: () => { extension.name = name; extension.access = access; extension.open() } }) }
     Card {

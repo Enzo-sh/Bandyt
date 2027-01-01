@@ -141,6 +141,24 @@ class SettingsActivity : Activity() {
             }
         }
 
+        section("Sincronizar con la PC")
+        if (!Sync.linked(this)) option("Vincular con Bandyt en tu PC", "Los mismos marcadores en los dos, las pestañas del otro y mandarse páginas. Va directo por tu red, cifrado y sin cuentas") {
+            ask("Vincular con tu PC", "En la PC abrí Bandyt, Menú, Dispositivos, Vincular un teléfono. Escaneá el código con la cámara y abrí el enlace.", "Pegar un enlace", "Cerrar", look = look) {
+                write(look, "Pegar el enlace", "http://192.168…", "", false) { t ->
+                    val ok = Link.parse(t)
+                    if (ok == null) toast("Ese enlace no sirve para vincular") else {
+                        toast("Ahora aceptá en la PC")
+                        Sync.pair(this, ok.first, ok.second) { error -> if (!isDestroyed) { toast(error ?: "Vinculado con ${Sync.name(this)}"); draw() } }
+                    }
+                }
+            }
+        } else {
+            option(Sync.name(this), if (Sync.last(this) == 0L) "Vinculada. Se sincroniza al volver al navegador" else "Sincronizada " + android.text.format.DateUtils.getRelativeTimeSpanString(Sync.last(this))) {}
+            val s = Switch(this).apply { isChecked = Sync.shares(this@SettingsActivity); isClickable = false; isFocusable = false }
+            option("Mostrar mis pestañas en la PC", "Las privadas no se comparten nunca", s) { s.isChecked = !s.isChecked; Sync.setShares(this, s.isChecked) }
+            option("Desvincular", "Los marcadores que ya están acá se quedan") { ask("¿Desvincular ${Sync.name(this)}?", "Desvinculá también este teléfono en la PC.", "Desvincular", look = look) { Sync.forget(this); draw() } }
+        }
+
         section("Privacidad y seguridad")
         check(Prefs.HTTPS, "Usar siempre conexiones seguras", "Avisa antes de entrar a un sitio sin cifrar")
         check(Prefs.THIRD, "Cookies de terceros", "Permitirlas ayuda si un inicio de sesión falla, pero facilita que te sigan entre sitios")

@@ -14,6 +14,11 @@
 #include "AdBlocker.h"
 #include "RequestFilter.h"
 #include "Translator.h"
+#include "Importer.h"
+#include "QrCode.h"
+#include "Sync.h"
+#include <QSqlError>
+#include <QThread>
 #include "SessionStore.h"
 #include "Settings.h"
 #include "SuggestionModel.h"
@@ -240,6 +245,159 @@ private slots:
         QCOMPARE(m.at(2)["kind"].toString(), "assistant");
         QCOMPARE(m.completion("wiki"), "wikipedia.org");
         QCOMPARE(m.completion("mapa"), "");
+    }
+
+    void tabGroups()
+    {
+        TabModel t;
+        const auto order = [&] { QString s; for (const Tab &x : t.tabs()) s += x.title + (x.group ? QString::number(x.group % 2 + 1) : ""); return s; };
+        QList<int> id;
+        for (const char *n : {"a", "b", "c", "d", "e"})
+            id << t.add(QUrl("https://" + QString(n) + ".com"), {{"title", n}});
+        const int g = t.createGroup(id[1], "Trabajo");
+        const QString k = QString::number(g % 2 + 1);
+        t.addToGroup(id[3], g);
+        QCOMPARE(order(), "ab" + k + "d" + k + "ce");
+        t.activate(id[1]);
+        t.add(QUrl("https://h.com"), {{"title", "h"}, {"openerId", id[1]}, {"background", true}});
+        QCOMPARE(order(), "ab" + k + "h" + k + "d" + k + "ce");
+        t.move(t.indexOf(id[4]), 2); // soltada en el medio: entra
+        QCOMPARE(t.get(id[4], "groupId").toInt(), g);
+        QVERIFY(t.get(id[1], "groupFirst").toBool());
+        QVERIFY(!t.get(id[4], "groupFirst").toBool());
+        t.move(t.indexOf(id[3]), t.count() - 1); // arrastrada afuera: sale
+        QCOMPARE(t.get(id[3], "groupId").toInt(), 0);
+        t.setCollapsed(g, true); // la activa estaba adentro
+        QCOMPARE(t.get(t.currentId(), "groupId").toInt(), 0);
+        const int outside = t.currentId();
+        t.step(1); t.step(1);
+        if (t.count() == 6) QVERIFY(t.get(t.currentId(), "groupId").toInt() == 0);
+        t.activate(id[1]);
+        QVERIFY(!t.get(id[1], "groupCollapsed").toBool());
+        t.activate(outside);
+        t.setGroup(g, " Casa ", "#E0A21B");
+        t.setCollapsed(g, true);
+        const QString before = order();
+        TabModel copy;
+        QCOMPARE(copy.restore(t.toJson()), t.count());
+        QCOMPARE(copy.groups().size(), 1);
+        QCOMPARE(copy.groups()[0].toMap()["name"].toString(), "Casa");
+        QVERIFY(copy.groups()[0].toMap()["collapsed"].toBool());
+        QCOMPARE(copy.groups()[0].toMap()["size"].toInt(), 3);
+        t.ungroup(id[1]);
+        QCOMPARE(t.groups()[0].toMap()["size"].toInt(), 2);
+        t.closeGroup(g);
+        QCOMPARE(t.count(), 4);
+        QVERIFY(t.groups().isEmpty());
+    }
+
+    void splitView()
+    {
+        TabModel t;
+        QList<int> id;
+        for (const char *n : {"a", "b", "c", "d"})
+            id << t.add(QUrl("https://" + QString(n) + ".com"), {{"title", n}});
+        t.activate(id[0]);
+        t.split(id[0], id[3]);
+        QCOMPARE(t.indexOf(id[3]), 1);
+        QCOMPARE(t.splitId(), id[3]);
+        t.activate(id[1]);
+        QCOMPARE(t.splitId(), 0);
+        t.activate(id[3]);
+        QCOMPARE(t.splitId(), id[0]);
+        // La mitad visible no se suspende, aunque no sea la activa.
+        t.set(id[0], "life", Tab::Active);
+        QVERIFY(t.planSuspension(TabModel::clockMs() + 9999999, {}).isEmpty());
+        t.move(t.indexOf(id[2]), 1); // no se mete en el medio
+        QCOMPARE(std::abs(t.indexOf(id[0]) - t.indexOf(id[3])), 1);
+        TabModel copy;
+        copy.restore(t.toJson());
+        QVERIFY(copy.splitId() != 0);
+        t.close(id[3]); // queda la otra mitad
+        QCOMPARE(t.currentId(), id[0]);
+        QCOMPARE(t.splitId(), 0);
+    }
+
+    void importer()
+    {
+        // Un perfil de Chrome y uno de Firefox armados a mano.
+        const QString chrome = path("chrome"), fox = path("fox");
+        QDir().mkpath(chrome + "/Default");
+        QDir().mkpath(fox + "/x1.default-release");
+        const auto write = [](const QString &p, const QByteArray &d) { QFile f(p); QVERIFY(f.open(QIODevice::WriteOnly)); f.write(d); };
+        write(chrome + "/Default/Bookmarks", QByteArray("{\"roots\":{\"bookmark_bar\":{\"type\":\"folder\",\"children\":[{\"type\":\"url\",\"name\":\"Barra\",\"url\":\"https://a.com/\",\"date_added\":\"13350000000000000\"}, {\"type\":\"folder\",\"name\":\"Recetas\",\"children\":[{\"type\":\"url\",\"name\":\"Pan\",\"url\":\"https://pan.com/\"},{\"type\":\"url\",\"name\":\"js\",\"url\":\"javascript:void\"}]}]},\"other\":{\"children\":[{\"type\":\"url\",\"name\":\"Otro\",\"url\":\"https://otro.com/\"}]}}}"));
+        const auto sql = [](const QString &p, const QStringList &all) {
+            { auto db = QSqlDatabase::addDatabase("QSQLITE", "armar"); db.setDatabaseName(p); QVERIFY(db.open());
+              for (const QString &s : all) { QSqlQuery q(db); QVERIFY2(q.exec(s), qPrintable(q.lastError().text())); } }
+            QSqlDatabase::removeDatabase("armar");
+        };
+        sql(chrome + "/Default/History", {"CREATE TABLE urls(id INTEGER PRIMARY KEY,url,title,hidden)", "CREATE TABLE visits(id INTEGER PRIMARY KEY,url,visit_time)",
+            "INSERT INTO urls VALUES(1,'https://a.com/','A',0),(2,'chrome://x/','X',0),(3,'https://marco.com/','M',1)",
+            "INSERT INTO visits(url,visit_time) VALUES(1,13350000000000000),(1,13350000060000000),(2,13350000060000000),(3,13350000060000000)"});
+        sql(fox + "/x1.default-release/places.sqlite", {"CREATE TABLE moz_places(id INTEGER PRIMARY KEY,url,title,hidden)", "CREATE TABLE moz_historyvisits(id INTEGER PRIMARY KEY,place_id,visit_date)",
+            "CREATE TABLE moz_bookmarks(id INTEGER PRIMARY KEY,type,fk,parent,position,title,dateAdded,guid)",
+            "INSERT INTO moz_places VALUES(1,'https://f.com/','F',0)", "INSERT INTO moz_historyvisits(place_id,visit_date) VALUES(1,1700000000000000)",
+            "INSERT INTO moz_bookmarks VALUES(1,2,NULL,0,0,'','0','root________'),(2,2,NULL,1,0,'toolbar','0','toolbar_____'),(3,2,NULL,1,1,'tags','0','tags________'),"
+            "(4,2,NULL,3,0,'etiqueta','0','aaaa'),(5,1,1,2,0,'Zorro','1700000000000000','bbbb'),(6,1,1,4,0,NULL,'0','cccc')"});
+        const auto found = Importer::find({{"Google Chrome", "chromium", chrome}, {"Firefox", "firefox", fox}, {"No", "chromium", path("no-esta")}});
+        QCOMPARE(found.size(), 2);
+        Database db(path("importa.db"));
+        BookmarkStore marks(&db);
+        HistoryStore history(&db);
+        const auto c = Importer::read("chromium", found[0].toMap()["path"].toString(), true, true);
+        QVERIFY2(c.error.isEmpty(), qPrintable(c.error));
+        QCOMPARE(c.marks.size(), 3);
+        QCOMPARE(c.marks[1].folder, "Recetas");
+        QCOMPARE(c.visits.size(), 2); // ni páginas internas ni marcos
+        QCOMPARE(c.visits[0].at, 13350000060000ll - 11644473600000ll);
+        QCOMPARE(marks.addMany(c.marks), 3);
+        QCOMPARE(marks.addMany(c.marks), 0);
+        QCOMPARE(history.addMany(c.visits), 2);
+        QCOMPARE(history.addMany(c.visits), 0); // repetirla no duplica
+        const auto f = Importer::read("firefox", found[1].toMap()["path"].toString(), true, true);
+        QCOMPARE(f.marks.size(), 1);
+        QCOMPARE(f.marks[0].folder, "");
+        QCOMPARE(f.visits.size(), 1);
+        QVERIFY(!Importer::read("firefox", path("no-esta"), true, true).error.isEmpty());
+    }
+
+    void syncMerge()
+    {
+        Database db(path("sync.db"));
+        BookmarkStore store(&db);
+        store.add(QUrl("https://mio.com/"), "Mío");
+        store.add(QUrl("https://dos.com/"), "Viejo", "A");
+        store.add(QUrl("https://borrado.com/"), "Borrado");
+        store.remove(store.idFor(QUrl("https://borrado.com/")));
+        const double now = double(QDateTime::currentMSecsSinceEpoch());
+        const QJsonArray remote{
+            QJsonObject{{"u", "https://dos.com/"}, {"t", "Nuevo"}, {"f", "B"}, {"a", now + 1}},   // más nuevo allá
+            QJsonObject{{"u", "https://borrado.com/"}, {"t", "Borrado"}, {"a", now - 90000}},     // acá se borró después
+            QJsonObject{{"u", "https://tel.com/"}, {"t", "Teléfono"}, {"a", now - 5000}},
+            QJsonObject{{"u", "javascript:alert(1)"}, {"t", "x"}, {"a", now}}};
+        QThread::msleep(5);
+        const QJsonArray out = Sync::merge(&store, remote, 0);
+        QCOMPARE(store.entry(store.idFor(QUrl("https://dos.com/")))["title"].toString(), "Nuevo");
+        QVERIFY(store.contains(QUrl("https://tel.com/")));
+        QVERIFY(!store.contains(QUrl("https://borrado.com/")));
+        QHash<QString, bool> sent;
+        for (const auto &v : out) sent[v.toObject()["u"].toString()] = v.toObject()["d"].toBool();
+        QCOMPARE(sent, (QHash<QString, bool>{{"https://mio.com/", false}, {"https://borrado.com/", true}}));
+        // Borrado en el teléfono.
+        Sync::merge(&store, {QJsonObject{{"u", "https://mio.com/"}, {"d", true}, {"a", now + 4}}}, 0);
+        QVERIFY(!store.contains(QUrl("https://mio.com/")));
+        // Volver a mandar lo mismo no cambia nada.
+        const int revision = store.revision();
+        Sync::merge(&store, {QJsonObject{{"u", "https://mio.com/"}, {"d", true}, {"a", now + 4}}}, 0);
+        QCOMPARE(store.revision(), revision);
+    }
+
+    void qr()
+    {
+        const auto q = qrCode("http://192.168.100.123:47821/#" + QByteArray(43, 'A'));
+        QCOMPARE(q.size(), 37);
+        QVERIFY(q[0].startsWith("1111111"));
+        QVERIFY(qrCode(QByteArray(300, 'x')).isEmpty());
     }
 
     void filter()
