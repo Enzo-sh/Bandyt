@@ -6,10 +6,15 @@
 <meta name="description" content="Navegador web liviano para Linux y Android, con bloqueador de anuncios, traducción en tu equipo e IA local.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="canonical" href="https://enzo-sh.github.io/Bandyt/">
+<link rel="alternate" hreflang="es" href="https://enzo-sh.github.io/Bandyt/">
+<link rel="alternate" hreflang="en" href="https://enzo-sh.github.io/Bandyt/en.html">
+<link rel="alternate" hreflang="x-default" href="https://enzo-sh.github.io/Bandyt/en.html">
 <meta property="og:title" content="Bandyt">
 <meta property="og:description" content="Navegador web liviano para Linux y Android.">
 <meta property="og:url" content="https://enzo-sh.github.io/Bandyt/">
-<meta property="og:image" content="https://enzo-sh.github.io/Bandyt/ventana.webp">
+<meta property="og:image" content="https://enzo-sh.github.io/Bandyt/video-es.jpg">
+<script>{let i=null;try{i=localStorage.getItem('idioma')}catch{}
+if(i?i==='en':!/^es\b/i.test(navigator.language||'es'))location.replace('en.html'+location.hash)}</script>
 <link rel="icon" href="icono.svg" type="image/svg+xml">
 <style>
 @font-face{font-family:Onest;font-weight:400;font-display:swap;src:url(onest-400.woff2) format("woff2")}
@@ -38,11 +43,11 @@ svg.i{width:22px;height:22px;flex:none}
 .bar nav{display:flex;padding:7px 12px 0;overflow-x:auto;scrollbar-width:none}
 .bar a{flex:none;display:flex;align-items:center;gap:9px;min-height:44px;padding:0 20px;border-radius:10px 10px 0 0;color:#D3D7E6;text-decoration:none;font-size:15px}
 .bar a:hover{background:#ffffff14}.bar a[aria-current]{background:var(--panel);color:#fff}
-.bar img{width:24px}.bar a:focus-visible{outline-offset:-3px}
+.bar img{width:24px}.bar .idioma{margin-inline-start:auto;text-decoration:underline;text-underline-offset:4px}.bar a:focus-visible{outline-offset:-3px}
 @media(max-width:600px){.bar a{padding:0 14px}}
 </style>
 <header class="bar"><nav aria-label="Secciones">
-<a href="#inicio" aria-current="true"><img src="logo.svg" alt="">Inicio</a><a href="#ventana">Ventana</a><a href="#consumo">Consumo</a><a href="#funciones">Funciones</a><a href="#quickzap">Quickzap</a><a href="#instalar">Instalar</a>
+<a href="#inicio" aria-current="true"><img src="logo.svg" alt="">Inicio</a><a href="#video">Video</a><a href="#ventana">Ventana</a><a href="#consumo">Consumo</a><a href="#funciones">Funciones</a><a href="#quickzap">Quickzap</a><a href="#instalar">Instalar</a><a class="idioma" id="idioma" href="en.html" lang="en" hreflang="en">English</a>
 </nav></header>
 <main>
 
@@ -63,6 +68,15 @@ svg.i{width:22px;height:22px;flex:none}
 <a class="b" id="d-android" href="https://github.com/Enzo-sh/Bandyt/releases/latest/download/Bandyt-android.apk"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.800" width="8" height="14.400" rx="1.800"/><path d="M9.200 14.800h1.600"/></svg>Descargar para Android</a></div>
 <small id="nota">Gratis y de código abierto. Linux de 64 bits o Android 8 en adelante. Está en desarrollo y puede tener errores.</small></div>
 <img class="m" src="logo.svg" alt="Logo de Bandyt: un mapache rodeado por un aro azul">
+</div></section>
+
+<style>
+.vid{background:var(--page);padding:clamp(56px,7vw,96px) 0}
+.vid video{display:block;width:100%;aspect-ratio:16/9;border-radius:14px;background:#0B0D16;border:1px solid var(--line)}
+@media(max-width:680px){.vid video{aspect-ratio:9/16;max-width:400px;margin-inline:auto}}
+</style>
+<section class="vid" id="video"><div class="w"><h2>Bandyt en 38 segundos</h2>
+<video id="v" controls playsinline preload="none" src="video-es.mp4" poster="video-es.jpg" aria-label="Video de presentación de Bandyt, con música y textos en pantalla"></video>
 </div></section>
 
 <style>
@@ -184,19 +198,22 @@ footer a{color:var(--text);padding:11px 0}footer span{margin-inline-start:auto}
 </style>
 </main>
 <footer><div class="w"><img src="logo.svg" alt="">
-<a href="https://github.com/Enzo-sh/Bandyt" target="_blank" rel="noopener">Código en GitHub</a><a href="https://github.com/Enzo-sh/Bandyt/releases" target="_blank" rel="noopener">Versiones</a><a href="https://github.com/Enzo-sh/Bandyt/issues" target="_blank" rel="noopener">Avisar de un error</a><a href="https://github.com/Enzo-sh/Bandyt/blob/main/docs/SEGURIDAD.md" target="_blank" rel="noopener">Seguridad</a>
+<a href="https://github.com/Enzo-sh/Bandyt" target="_blank" rel="noopener">Código en GitHub</a><a href="https://github.com/Enzo-sh/Bandyt/releases" target="_blank" rel="noopener">Versiones</a><a href="https://github.com/Enzo-sh/Bandyt/issues" target="_blank" rel="noopener">Avisar de un error</a><a href="https://github.com/Enzo-sh/Bandyt/blob/main/docs/SEGURIDAD.md" target="_blank" rel="noopener">Seguridad</a><a href="en.html" lang="en" hreflang="en">English</a>
 <span>Licencia MIT. Motor Qt WebEngine, basado en Chromium.</span></div></footer>
 <script>{
 const $=i=>document.getElementById(i),ua=navigator.userAgent,nota=$('nota');
 if(/Android/.test(ua)){const a=$('d-android'),l=$('d-linux');a.classList.add('p');l.classList.remove('p');l.before(a)}
 else if(/Windows/.test(ua))nota.textContent='Estás en Windows: todavía no hay instalador para ese sistema. Estas descargas son para Linux de 64 bits y Android 8 en adelante.';
 else if(/iPhone|iPad|Macintosh/.test(ua))nota.textContent='Todavía no hay versión para Apple. Estas descargas son para Linux de 64 bits y Android 8 en adelante.';
+const v=$('v');
+if(matchMedia('(max-width:680px)').matches){v.src=v.getAttribute('src').replace('.mp4','-vertical.mp4');v.poster=v.getAttribute('poster').replace('.jpg','-vertical.jpg')}
+$('idioma').addEventListener('click',()=>{try{localStorage.setItem('idioma',$('idioma').lang)}catch{}});
 const c=$('copiar'),t=c.querySelector('span');
 c.addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText($('cmd').textContent);t.textContent='Comando copiado'}
   catch{getSelection().selectAllChildren($('cmd'));t.textContent='Seleccionado: copialo con Ctrl+C'}
   setTimeout(()=>t.textContent='Copiar comando',2500)});
-const nav=document.querySelector('.bar nav'),tabs=[...nav.children],secs=tabs.map(a=>document.querySelector(a.getAttribute('href')));
+const nav=document.querySelector('.bar nav'),tabs=[...nav.querySelectorAll('[href^="#"]')],secs=tabs.map(a=>document.querySelector(a.getAttribute('href')));
 let now=0;
 const spy=()=>{let n=0;secs.forEach((s,i)=>{if(s.getBoundingClientRect().top<innerHeight*.4)n=i});
   if(n===now)return;tabs[now].removeAttribute('aria-current');tabs[now=n].setAttribute('aria-current','true');
