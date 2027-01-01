@@ -20,7 +20,7 @@ ui/            Interfaz (QML)
 src/app/       Arranque, instancia única, iconos
 src/engine/    Perfiles, permisos, descargas, extensiones, anuncios, traducción y sitios peligrosos
 src/assistant/ Quickzap: encendido, conversación, correcciones y descarga del modelo
-src/platform/  Voz, fondo translúcido, memoria y CPU, placa de video, llavero, actualizador
+src/platform/  Segundo plano, voz, fondo translúcido, memoria y CPU, placa de video, llavero, actualizador
 src/sync/      Vínculo y sincronización con el teléfono, código QR
 src/core/      Pestañas y grupos, importación, sesión, historial, marcadores, contraseñas, ajustes, direcciones
 scripts/       Instalación y armado del motor
@@ -44,6 +44,10 @@ scripts/       Instalación y armado del motor
 - **Importar.** `Importer` lee una copia de la base del otro navegador, nunca la original. No descifra sus contraseñas, aunque en Linux se podría: es lo que hace un programa que las roba. Se usa la exportación oficial.
 - **Sincronización.** La PC atiende al teléfono en la red local; no hay nada en el medio. Gana el último cambio de cada marcador, y los borrados se recuerdan para que no vuelvan. Las horas se corrigen con la diferencia entre los dos relojes. Si no hay teléfonos vinculados, no se abre ningún puerto. Protocolo en `src/sync/Sync.h`.
 - **Modo lectura.** `lectura.js` muestra el artículo encima de la página, que queda intacta debajo. Es el mismo archivo en Android.
+- **Segundo plano.** `Background` solo mira el sistema cuando Bandyt no está adelante. Tiene tres niveles: en uso, detrás y ceder. Cede si otros programas usan un núcleo o más, si hay procesos esperando turno, si queda poca memoria o si GameMode está activo. La página visible se reemplaza por una foto y el motor la congela; mover el puntero encima o volver a la ventana la reanuda. En Linux, Bandyt pide a systemd un grupo propio, porque bajar la prioridad con `nice` no se puede deshacer sin permisos de administrador.
+- **Texto del historial.** Tabla FTS5 `page_text`, atada a `urls` por un disparador: al borrar la dirección se va su texto. Lo junta `WebSurface.qml` cuando la página estuvo 4 segundos a la vista. Quickzap lo usa para leer pestañas suspendidas sin despertarlas.
+- **Varias pestañas.** `pages.py` elige de cada una los párrafos que mejor responden a la pregunta; si se compara, pesan más los que tienen precios y medidas. Lo hace sin llamar al modelo, así que no agrega espera.
+- **Quickzap en el teléfono.** `Sync` recibe la pregunta y `Assistant::relay` la pasa a Quickzap. Cada parte de la respuesta va cifrada y numerada.
 - **Placa de video.** Con una dedicada se dibuja en la placa y se usa más memoria de video. Si Bandyt se cae en los primeros 15 segundos, la vez siguiente abre en modo compatible.
 - **Sandbox obligatorio.** Bandyt nunca lo desactiva. Si el sistema lo impide, el instalador explica cómo autorizarlo.
 - **Identificación.** Se quita `QtWebEngine` del agente de usuario, porque muchos sitios rechazan navegadores que no reconocen. La excepción son `accounts.google.com` y `accounts.youtube.com`: comparan esa identificación con otras señales y rechazan a quien dice ser Chrome sin serlo, así que ahí va la real, por red y en JavaScript. Tras una redirección el motor no deja cambiarla, y por eso Bandyt vuelve a entrar directo.
@@ -61,4 +65,4 @@ cmake --build obra
 ctest --test-dir obra
 ```
 
-Pruebas de interfaz (X11, con `xdotool`): `tests/e2e/prueba.py`, `tests/e2e/funciones.py`, `tests/e2e/memoria.py`, `tests/e2e/buscador.py`, `tests/e2e/novedades.py`, `tests/e2e/anuncios.py`, `tests/e2e/traduccion.py`, `tests/e2e/organizar.py`, `tests/e2e/sincronizar.py` (necesita compilar `android/pruebas/Telefono.kt`) y `tests/e2e/estabilidad.py`; el sitio de prueba es `tests/e2e/sitio.py`.
+Pruebas de interfaz (X11, con `xdotool`): `tests/e2e/prueba.py`, `tests/e2e/funciones.py`, `tests/e2e/memoria.py`, `tests/e2e/buscador.py`, `tests/e2e/novedades.py`, `tests/e2e/anuncios.py`, `tests/e2e/traduccion.py`, `tests/e2e/organizar.py`, `tests/e2e/fondo.py` (con `yieldMode=always`), `tests/e2e/sincronizar.py` (necesita compilar `android/pruebas/Telefono.kt`) y `tests/e2e/estabilidad.py`; el sitio de prueba es `tests/e2e/sitio.py`.

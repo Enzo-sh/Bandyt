@@ -28,6 +28,10 @@ class Sync : public QObject
     Q_PROPERTY(QString name READ name WRITE setName NOTIFY changed)
 public:
     using Tabs = std::function<QJsonArray()>; // [{u, t}] de las ventanas normales
+    // Pregunta de un teléfono para Quickzap. Devuelve el trabajo: al borrarlo, se corta.
+    using Part = std::function<void(const QJsonObject &)>;
+    using Ask = std::function<QObject *(const QJsonObject &, const Part &)>;
+    void setAsk(Ask ask) { m_ask = std::move(ask); }
     Sync(const QString &path, BookmarkStore *bookmarks, Tabs tabs, QObject *parent = nullptr);
     ~Sync() override;
 
@@ -62,6 +66,9 @@ private:
     void handle(QTcpSocket *s, const QByteArray &method, const QByteArray &path, const QByteArray &body);
     void pair(QTcpSocket *s, const QJsonObject &o);
     void sync(QTcpSocket *s, const QJsonObject &o);
+    void ask(QTcpSocket *s, const QJsonObject &o);
+    // Abre un pedido de un teléfono vinculado y anota su número. Devuelve su lugar en la lista, o -1.
+    qsizetype known(const QJsonObject &o, const QByteArray &purpose, const QString &counter, QJsonObject *in);
     static void reply(QTcpSocket *s, int status, const QByteArray &body, const QByteArray &type = "application/json");
     void save() const;
     static QString address();
@@ -70,6 +77,7 @@ private:
     QJsonArray m_devices;
     BookmarkStore *m_bookmarks;
     Tabs m_tabs;
+    Ask m_ask;
     QTcpServer *m_server = nullptr;
     QUdpSocket *m_finder = nullptr;
     QHash<QTcpSocket *, QByteArray> m_buffers;

@@ -2,9 +2,12 @@
 #include "UrlTools.h"
 #include <QDateTime>
 #include <QLocale>
+#include <QRegularExpression>
 
 HistoryStore *HistoryModel::s_store = nullptr;
 static constexpr int kPage = 80;
+static constexpr int kMaxText = 30'000;  // de cada página
+static constexpr int kMaxTexts = 6'000;  // páginas; después se olvida la más vieja
 
 bool HistoryStore::isRecordable(const QUrl &url)
 {
@@ -85,12 +88,84 @@ void HistoryStore::removeVisit(qint64 visitId)
     m_db->commit();
 }
 
+void HistoryStore::removeUrl(const QString &url)
+{
+    m_db->query("DELETE FROM urls WHERE url=?", {url}); // las visitas se van con ella
+}
+
+QString HistoryStore::matchQuery(const QString &words)
+{
+    QStringList out;
+    static const QRegularExpression split("[^\\p{L}\\p{N}]+", QRegularExpression::UseUnicodePropertiesOption);
+    for (const QString &w : words.split(split, Qt::SkipEmptyParts))
+        out << '"' + w + "\"*";
+    return out.join(' ');
+}
+
+void HistoryStore::setText(const QUrl &url, const QString &text)
+{
+    const QString body = text.simplified().left(kMaxText);
+    if (body.size() < 40 || !isRecordable(url))
+        return;
+    auto q = m_db->query("SELECT id FROM urls WHERE url=?", {key(url)});
+    if (!q.next())
+        return;
+    const qint64 id = q.value(0).toLongLong();
+    q.finish();
+    m_db->transaction();
+    m_db->query("DELETE FROM page_text WHERE rowid=?", {id});
+    m_db->query("INSERT INTO page_text(rowid,body) VALUES(?,?)", {id, body});
+    m_db->query("INSERT OR REPLACE INTO page_seen(id,at) VALUES(?,?)", {id, QDateTime::currentMSecsSinceEpoch()});
+    if (const int extra = textCount() - kMaxTexts; extra > 0) {
+        m_db->query("DELETE FROM page_text WHERE rowid IN (SELECT id FROM page_seen ORDER BY at LIMIT ?)", {extra});
+        m_db->query("DELETE FROM page_seen WHERE id IN (SELECT id FROM page_seen ORDER BY at LIMIT ?)", {extra});
+    }
+    m_db->commit();
+}
+
+QString HistoryStore::textOf(const QUrl &url) const
+{
+    auto q = m_db->query("SELECT body FROM page_text WHERE rowid=(SELECT id FROM urls WHERE url=?)", {key(url)});
+    return q.next() ? q.value(0).toString() : QString();
+}
+
+int HistoryStore::textCount() const
+{
+    auto q = m_db->query("SELECT count(*) FROM page_seen");
+    return q.next() ? q.value(0).toInt() : 0;
+}
+
+void HistoryStore::forgetTexts(const QString &host)
+{
+    QVariantList ids;
+    auto q = m_db->query("SELECT p.id,u.url FROM page_seen p JOIN urls u ON u.id=p.id");
+    while (q.next()) {
+        const QString h = QUrl(q.value(1).toString()).host();
+        if (host.isEmpty() || h == host || h.endsWith('.' + host))
+            ids << q.value(0);
+    }
+    q.finish();
+    m_db->transaction();
+    for (const QVariant &id : std::as_const(ids)) {
+        m_db->query("DELETE FROM page_text WHERE rowid=?", {id});
+        m_db->query("DELETE FROM page_seen WHERE id=?", {id});
+    }
+    m_db->query("INSERT INTO page_text(page_text) VALUES('optimize')"); // sin esto quedan restos en el índice
+    m_db->commit();
+    if (host.isEmpty())
+        m_db->query("VACUUM");
+    emit changed();
+}
+
 void HistoryStore::clearSince(qint64 sinceMs)
 {
     m_db->transaction();
+    m_db->query("DELETE FROM page_text WHERE rowid IN (SELECT id FROM page_seen WHERE at>=?)", {sinceMs});
+    m_db->query("DELETE FROM page_seen WHERE at>=?", {sinceMs});
     m_db->query("DELETE FROM visits WHERE at>=?", {sinceMs});
     m_db->query("UPDATE urls SET visits=(SELECT count(*) FROM visits WHERE url_id=urls.id)");
     m_db->query("DELETE FROM urls WHERE visits<=0");
+    m_db->query("INSERT INTO page_text(page_text) VALUES('optimize')");
     m_db->commit();
     if (sinceMs == 0)
         m_db->query("VACUUM");
@@ -146,10 +221,21 @@ void HistoryModel::fetchMore(const QModelIndex &)
     QVariantList args;
     QStringList where;
     const auto words = m_query.split(' ', Qt::SkipEmptyParts);
-    for (const QString &w : words) {
-        where << "(u.url LIKE ? ESCAPE '\\' OR u.title LIKE ? ESCAPE '\\')";
-        const QString like = UrlTools::likePattern(w);
-        args << like << like;
+    const QString match = HistoryStore::matchQuery(m_query);
+    if (!words.isEmpty()) {
+        // Coincide la dirección y el título, o el texto. Cada página aparece una vez, con su última visita.
+        QStringList each;
+        for (const QString &w : words) {
+            each << "(u.url LIKE ? ESCAPE '\\' OR u.title LIKE ? ESCAPE '\\')";
+            const QString like = UrlTools::likePattern(w);
+            args << like << like;
+        }
+        QString either = '(' + each.join(" AND ") + ')';
+        if (!match.isEmpty()) {
+            either += " OR u.id IN (SELECT rowid FROM page_text WHERE page_text MATCH ?)";
+            args << match;
+        }
+        where << '(' + either + ')' << "v.id=(SELECT id FROM visits WHERE url_id=u.id ORDER BY at DESC, id DESC LIMIT 1)";
     }
     if (!m_rows.isEmpty()) {
         where << "(v.at<? OR (v.at=? AND v.id<?))";
@@ -162,7 +248,15 @@ void HistoryModel::fetchMore(const QModelIndex &)
     QList<Row> fresh;
     while (q.next())
         fresh << Row{q.value(0).toLongLong(), q.value(1).toString(), q.value(2).toString(),
-                     q.value(3).toString(), q.value(4).toLongLong()};
+                     q.value(3).toString(), q.value(4).toLongLong(), {}};
+    q.finish();
+    if (!match.isEmpty())
+        for (Row &r : fresh) {
+            auto e = s_store->db()->query("SELECT snippet(page_text,0,char(1),char(2),'…',24) FROM page_text"
+                                          " WHERE page_text MATCH ? AND rowid=(SELECT id FROM urls WHERE url=?)", {match, r.url});
+            if (e.next())
+                r.excerpt = e.value(0).toString().toHtmlEscaped().replace(QChar(1), "<b>").replace(QChar(2), "</b>");
+        }
     m_more = fresh.size() == kPage;
     if (fresh.isEmpty())
         return;
@@ -176,7 +270,7 @@ void HistoryModel::remove(int row)
 {
     if (row < 0 || row >= count())
         return;
-    s_store->removeVisit(m_rows[row].id);
+    m_query.trimmed().isEmpty() ? s_store->removeVisit(m_rows[row].id) : s_store->removeUrl(m_rows[row].url);
     beginRemoveRows({}, row, row);
     m_rows.removeAt(row);
     endRemoveRows();
@@ -211,6 +305,7 @@ QVariant HistoryModel::data(const QModelIndex &index, int role) const
     case Icon: return r.icon;
     case Time: return QDateTime::fromMSecsSinceEpoch(r.at).toString("HH:mm");
     case Day: return dayLabel(r.at);
+    case Excerpt: return r.excerpt;
     }
     return {};
 }
@@ -218,5 +313,5 @@ QVariant HistoryModel::data(const QModelIndex &index, int role) const
 QHash<int, QByteArray> HistoryModel::roleNames() const
 {
     return {{VisitId, "visitId"}, {Url, "url"}, {Title, "title"}, {Host, "host"},
-            {Icon, "iconSource"}, {Time, "time"}, {Day, "day"}};
+            {Icon, "iconSource"}, {Time, "time"}, {Day, "day"}, {Excerpt, "excerpt"}};
 }

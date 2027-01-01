@@ -440,6 +440,9 @@ abstract class BrowserActivity : Activity() {
             chip(R.drawable.ic_star, "Marcadores") { library(LibraryActivity.BOOKMARKS) }
             chip(R.drawable.ic_history, "Historial") { library(LibraryActivity.HISTORY) }
             inner.addView(chips, box(FILL, WRAP).gaps(t = dp(14)))
+            if (Sync.linked(this)) inner.addView(row(tinted(R.drawable.ic_zap, look.accentInk).also { it.layoutParams = box(dp(19), dp(19)).gaps(r = dp(8)) }, label("Preguntarle a Quickzap", look, 14f, look.text, true)).apply {
+                gravity = Gravity.CENTER; background = pressable(look, rounded(look.tile, dp(22)), dp(22)); setOnClickListener { askQuickzap() }
+            }, box(FILL, dp(46)).gaps(t = dp(8)))
 
             val tiles = store.tiles()
             if (tiles.isNotEmpty()) {
@@ -1060,6 +1063,7 @@ abstract class BrowserActivity : Activity() {
         if (!isPrivate) {
             items.add(Item(R.drawable.ic_bookmark, "Marcadores") { library(LibraryActivity.BOOKMARKS) })
             items.add(Item(R.drawable.ic_history, "Historial") { library(LibraryActivity.HISTORY) })
+            if (Sync.linked(this)) items.add(Item(R.drawable.ic_zap, "Preguntarle a Quickzap", if (t.isStart) "" else "Sobre esta página o tus pestañas") { askQuickzap() })
             if (Sync.linked(this)) items.add(Item(R.drawable.ic_laptop, "Abierto en ${Sync.name(this)}") { pcTabs() })
         }
         items.add(Item(R.drawable.ic_download, "Descargas") { try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (e: ActivityNotFoundException) { toast("Abrí la aplicación Archivos") } })
@@ -1074,6 +1078,23 @@ abstract class BrowserActivity : Activity() {
         }
         items.add(if (isPrivate) Item(R.drawable.ic_close, "Cerrar ventana privada") { finishAndRemoveTask() } else Item(R.drawable.ic_settings, "Ajustes") { settings() })
         sheet(look, null, items, quick)
+    }
+
+    // ---------- Quickzap, con el modelo de la PC ----------
+    /** Junta el texto de las pestañas vivas, la actual primero, y abre la conversación. */
+    private fun askQuickzap() {
+        val alive = (listOfNotNull(tab) + tabs.filter { it !== tab }).filter { it.web != null && !it.isStart && it.problem == null && it.url.startsWith("http") }
+        val pages = arrayOfNulls<Talk.Page>(alive.size)
+        var left = alive.size
+        val open = { Talk.pages = pages.filterNotNull(); Talk.current = Talk.pages.firstOrNull { it.url == tab?.url }; startActivity(Intent(this, AskActivity::class.java)) }
+        if (left == 0) return open()
+        alive.forEachIndexed { i, t ->
+            t.web!!.evaluateJavascript(Talk.READ) { r ->
+                val text = try { org.json.JSONTokener(r).nextValue() as? String ?: "" } catch (e: org.json.JSONException) { "" }
+                if (text.isNotBlank()) pages[i] = Talk.Page(t.title.ifEmpty { Address.pretty(t.url) }, t.url, text)
+                if (--left == 0 && !isDestroyed) open()
+            }
+        }
     }
 
     @Suppress("DEPRECATION")

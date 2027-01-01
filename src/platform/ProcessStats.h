@@ -20,6 +20,8 @@ public:
     // true cuando queda menos del 10 % de la RAM (o menos de 700 MB).
     Q_INVOKABLE bool underPressure();
 
+    static qint64 ownCpuMs(); // tiempo de procesador de Bandyt y sus procesos
+
     double totalMb() const { return m_total; }
     double cpuPercent() const { return m_cpu; }
     QVariantList processes() const { return m_list; }

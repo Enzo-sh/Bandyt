@@ -61,7 +61,7 @@ public:
     Q_INVOKABLE bool isExcepted(const QString &host) const { return m_ads->excepted(host); }
     Q_INVOKABLE void setExcepted(const QString &host, bool excepted);
     // Lista de {id, life} a aplicar en una ventana.
-    Q_INVOKABLE QVariantList planSuspension(TabModel *tabs) const;
+    Q_INVOKABLE QVariantList planSuspension(TabModel *tabs, int level = 0) const; // level: Background::Level
 
 signals:
     void notificationArrived(const QVariantMap &data);

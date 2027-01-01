@@ -67,6 +67,22 @@ check('el teléfono encuentra a la PC si cambió de dirección', lambda: tel('bu
 click(1020, 713, wait=.8)
 abrir = sync()['abrir']; check('una página viaja al teléfono', lambda: [a['u'] for a in abrir] == ['http://localhost:8123/tres'], 1)
 check('una sola vez', lambda: sync()['abrir'] == [], 1)
+print('Quickzap desde el teléfono')
+r = tel('preguntar', json.dumps({'message': 'hola desde el telefono', 'page': {'title': 'Nota', 'text': 'El cerro mide 2345 metros.'}}))
+check('contesta el modelo de la PC', lambda: 'dijo: Echo: hola desde el telefono' in r and '"fin":true' in r, 1)
+check('con la página del teléfono', lambda: '2345' in json.load(open('/tmp/ultimo-chat.json'))['messages'][0]['content'], 1)
+def cortar():
+    # Un intermediario saca la segunda parte de la respuesta: no tiene que pasar inadvertido.
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    class Medio(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_POST(self):
+            q = urllib.request.Request('http://127.0.0.1:47821/preguntar', self.rfile.read(int(self.headers['Content-Length'])))
+            partes = urllib.request.urlopen(q, timeout=20).read().splitlines(True); del partes[1]
+            b = b''.join(partes); self.send_response(200); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+    s = HTTPServer(('127.0.0.1', 0), Medio); threading.Thread(target=s.handle_request, daemon=True).start()
+    r = tel('preguntar', json.dumps({'message': 'uno dos tres cuatro'}), f'127.0.0.1:{s.server_port}'); s.server_close(); return r
+c = cortar(); check('si alguien quita una parte, se nota', lambda: c.startswith('{') and 'cortada' in c, 1)
 print('Desvincular')
 go('bandyt:dispositivos', wait=1); click(1020, 211, wait=.7); shot('desvincular'); click(780, 455, wait=1.5)
 check('deja de sincronizar y cierra el puerto', lambda: not puerto())

@@ -124,6 +124,14 @@ void ProcessStats::readSystemMemory()
 
 #endif
 
+qint64 ProcessStats::ownCpuMs()
+{
+    qint64 sum = 0;
+    for (const Proc &p : collect())
+        sum += p.cpuMs;
+    return sum;
+}
+
 bool ProcessStats::underPressure()
 {
     readSystemMemory();

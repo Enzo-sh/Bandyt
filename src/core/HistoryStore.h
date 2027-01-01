@@ -17,6 +17,14 @@ public:
     Q_INVOKABLE void setIcon(const QUrl &url, const QString &icon);
     Q_INVOKABLE QString iconFor(const QString &url) const;
     Q_INVOKABLE void removeVisit(qint64 visitId);
+    void removeUrl(const QString &url);
+    // ---- Texto de las páginas, para buscar por lo que decían. No sale del equipo. ----
+    Q_INVOKABLE void setText(const QUrl &url, const QString &text);
+    Q_INVOKABLE QString textOf(const QUrl &url) const;
+    Q_INVOKABLE void forgetTexts(const QString &host = {}); // de un sitio, o todos
+    Q_INVOKABLE int textCount() const;
+    // Palabras sueltas a consulta de texto completo: todas, y la escritura puede estar a medias.
+    static QString matchQuery(const QString &words);
     // sinceMs = 0 borra todo.
     Q_INVOKABLE void clearSince(qint64 sinceMs);
     Q_INVOKABLE QVariantList topSites(int limit) const;
@@ -41,7 +49,7 @@ class HistoryModel : public QAbstractListModel
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 public:
-    enum Role { VisitId = Qt::UserRole + 1, Url, Title, Host, Icon, Time, Day };
+    enum Role { VisitId = Qt::UserRole + 1, Url, Title, Host, Icon, Time, Day, Excerpt };
     explicit HistoryModel(QObject *parent = nullptr);
     static void setStore(HistoryStore *store) { s_store = store; }
 
@@ -62,7 +70,7 @@ signals:
     void countChanged();
 
 private:
-    struct Row { qint64 id; QString url, title, icon; qint64 at; };
+    struct Row { qint64 id; QString url, title, icon; qint64 at; QString excerpt; };
     static QString dayLabel(qint64 at);
     static HistoryStore *s_store;
     QList<Row> m_rows;

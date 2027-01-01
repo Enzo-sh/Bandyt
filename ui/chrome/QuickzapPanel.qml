@@ -7,6 +7,7 @@ Rectangle {
     required property var browser
     color: Theme.page
     function ask(text) { chat.ask(text) }
+    function askAbout(ids, text) { chat.askAbout(ids, text) }
     function focusInput() { chat.focusInput() }
     Rectangle { width: 1; height: parent.height; color: Theme.line }
     Item {

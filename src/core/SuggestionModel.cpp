@@ -1,4 +1,5 @@
 #include "SuggestionModel.h"
+#include "HistoryStore.h"
 #include "TabModel.h"
 #include "UrlTools.h"
 #include <QSet>
@@ -54,6 +55,18 @@ void SuggestionModel::search(const QString &text)
     };
     collect("bookmark", "SELECT url,title,icon FROM bookmarks", " ORDER BY position LIMIT 3");
     collect("history", "SELECT url,title,icon FROM urls", " ORDER BY visits DESC, last_visit DESC LIMIT 12");
+    if (const QString match = HistoryStore::matchQuery(t); rows.size() < kMax && address.isEmpty() && t.size() >= 4) {
+        int found = 0;
+        auto q = s_db->query("SELECT u.url,u.title,u.icon FROM page_text p JOIN urls u ON u.id=p.rowid WHERE p.page_text MATCH ? ORDER BY u.last_visit DESC LIMIT 6", {match});
+        while (q.next() && rows.size() < kMax && found < 2) {
+            const QString url = q.value(0).toString();
+            if (seen.contains(url))
+                continue;
+            seen << url;
+            ++found;
+            rows << Row{"history", url, q.value(1).toString().isEmpty() ? url : q.value(1).toString(), q.value(2).toString()};
+        }
+    }
     // Al final: las flechas llevan primero a lo que el usuario ya conoce.
     if (address.isEmpty() && s_urls->assistantOffered())
         rows << Row{"assistant", "bandyt:quickzap?" + QString::fromUtf8(QUrl::toPercentEncoding(t)), t, {}};

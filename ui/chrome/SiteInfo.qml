@@ -56,6 +56,20 @@ Panel {
             onToggled: Settings.suspendExceptions = checked ? Settings.suspendExceptions.concat([site]) : Settings.suspendExceptions.filter(s => s !== site)
         }
     }
+    Item {
+        width: parent.width; height: 36; visible: info.host !== "" && Settings.indexPages && !info.browser.isPrivate
+        Label { text: "Guardar el texto para buscarlo"; anchors.verticalCenter: parent.verticalCenter }
+        Toggle {
+            readonly property string site: Urls.prettyHost(info.url)
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            checked: Settings.indexExceptions.indexOf(site) < 0
+            text: "Guardar el texto para buscarlo"
+            onToggled: {
+                Settings.indexExceptions = checked ? Settings.indexExceptions.filter(s => s !== site) : Settings.indexExceptions.concat([site])
+                if (!checked) History.forgetTexts(site)
+            }
+        }
+    }
     Repeater {
         model: { info.revision; return info.browser.isPrivate ? [] : Permissions.forOrigin(info.url) }
         Item {

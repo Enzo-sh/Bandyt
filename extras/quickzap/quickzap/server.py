@@ -12,7 +12,7 @@ from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
-from . import benchmark, config, db, diagnostics, evals, hardware, installer, lessons, memory, search, sources, verify
+from . import benchmark, config, db, diagnostics, evals, hardware, installer, lessons, memory, pages, search, sources, verify
 from .ollama import OllamaClient, OllamaError, PullProgress, normalize_model, valid_model_name
 
 MAX_BODY = 1_000_000
@@ -238,6 +238,15 @@ class Handler(BaseHTTPRequestHandler):
         db.update_settings({"model": name})
         self._json({"ok": True, "model": name})
 
+    def unload_model(self):
+        """Gives back the memory of the model right away, without waiting for keep_alive."""
+        s = db.get_settings()
+        client = OllamaClient(s["ollama_host"])
+        loaded = normalize_model(s["model"]) in {normalize_model(m["name"]) for m in client.running()}
+        if loaded:
+            client.unload(s["model"])
+        self._json({"ok": True, "unloaded": loaded})
+
     def pull_model(self):
         name = self._body().get("model")
         if not valid_model_name(name):
@@ -436,6 +445,7 @@ class Handler(BaseHTTPRequestHandler):
         elif not isinstance(cid, int) or not db.conversation_exists(cid):
             raise ValueError("The conversation does not exist.")
         page = read_page(body.get("page"))
+        tabs = pages.read(body["pages"]) if body.get("pages") is not None else []
         # The browser can search: it says so, and it comes back with the results when asked.
         can_search, results = body.get("can_search") is True and s["check_online"], body.get("results")
         results = None if results is None else search.read_results(results)
@@ -445,20 +455,24 @@ class Handler(BaseHTTPRequestHandler):
         notes = memory.retrieve(text, same=lambda q, f: verify.same_question(judge, s["model"], q, f)) if s["use_memory"] else []
         history = db.history(cid, s["context_messages"])
         lesson = None
-        if learns and results is None:
+        if learns and results is None and not tabs:
             try:
                 lesson = lessons.notice(judge, s["model"], history)
             except OllamaError:
                 pass  # the answer below will report the problem
         known = any(n["kind"] == "fact" for n in notes)
-        if can_search and results is None and not lesson and not known and not page and lessons.worth_searching(text):
+        if can_search and results is None and not lesson and not known and not page and not tabs and lessons.worth_searching(text):
             db.delete_last_message(cid)  # it will be sent again with the results
             self._start_stream()
             self._emit({"type": "meta", "conversation_id": cid, "model": s["model"], "used": []})
             return self._emit({"type": "search", "query": text[:300]})
         found = sources.gather(results, text) if results and not known else []
         extra = LEARNING if lesson else sourced(found) if found else UNSOURCED if results is not None and not known else ""
-        messages = build_messages(s, history, notes, page, extra)
+        if tabs:
+            notes, extra = tabs, pages.as_context(tabs, text)
+            messages = build_messages(s, history, (), None, extra)
+        else:
+            messages = build_messages(s, history, notes, page, extra)
 
         self._start_stream()
         self._emit({"type": "meta", "conversation_id": cid, "model": s["model"],
@@ -468,7 +482,8 @@ class Handler(BaseHTTPRequestHandler):
             self._emit({"type": "learning", "id": fid, "question": lesson[0], "answer": lesson[1]})
         reply, t0, first = [], time.perf_counter(), None
         stream = OllamaClient(s["ollama_host"]).chat(
-            s["model"], messages, {"temperature": s["temperature"], "num_ctx": s["num_ctx"]}, s["keep_alive"])
+            s["model"], messages, {"temperature": min(s["temperature"], 0.3) if tabs else s["temperature"],
+                                   "num_ctx": max(s["num_ctx"], pages.CONTEXT) if tabs else s["num_ctx"]}, s["keep_alive"])
         try:
             for chunk in stream:
                 if chunk.get("error"):
@@ -506,6 +521,7 @@ ROUTES = [
     ("POST", r"/api/settings", Handler.set_settings),
     ("POST", r"/api/models/select", Handler.select_model),
     ("POST", r"/api/models/pull", Handler.pull_model),
+    ("POST", r"/api/models/unload", Handler.unload_model),
     ("GET", r"/api/setup/detect", Handler.setup_detect),
     ("POST", r"/api/setup/install-ollama", Handler.setup_install),
     ("POST", r"/api/setup/start-ollama", Handler.setup_start),

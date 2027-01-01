@@ -25,6 +25,16 @@ fun main(a: Array<String>) {
             try { println(Link.sync(a.getOrElse(6) { s.getString("direccion") }, s.getString("clave"), s.getString("yo"), order, "Galaxy de prueba", marks, list(3), list(4), System.currentTimeMillis() + shift)) }
             catch (e: Link.Refused) { println("rechazado") }
         }
+        "preguntar" -> {
+            val s = JSONObject(file.readText())
+            val order = maxOf(s.optLong("ordenq") + 1, System.currentTimeMillis())
+            file.writeText(s.put("ordenq", order).toString())
+            val all = StringBuilder()
+            try {
+                Link.ask(a.getOrElse(3) { s.getString("direccion") }, s.getString("clave"), s.getString("yo"), order, JSONObject(a[2])) { p -> if (p.optString("type") == "token") all.append(p.getString("text")) else println(p) }
+                println("dijo: $all")
+            } catch (e: Link.Refused) { println("rechazado") } catch (e: Exception) { println("cortada: ${e.javaClass.simpleName}, había dicho: $all") }
+        }
         "buscar" -> println(Link.find(JSONObject(file.readText()).getString("yo"), "127.0.0.1"))
     }
 }

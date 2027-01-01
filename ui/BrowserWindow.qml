@@ -235,10 +235,41 @@ Window {
         interval: 10000
         repeat: true
         running: Settings.suspendTabs && tabModel.count > 1
-        onTriggered: Engine.planSuspension(tabModel).forEach(a => {
-            const c = win.contents[a.id]
+        onTriggered: win.reviewTabs()
+    }
+    readonly property int courtesy: Background.level
+    onCourtesyChanged: { reviewTabs(); restShown() }
+    function reviewTabs() {
+        Engine.planSuspension(tabModel, courtesy).forEach(a => {
+            const c = contents[a.id]
             if (c) c.applyLife(a.life)
         })
+        // Minimizada no se ve nada: también se detiene la página actual.
+        if (visibility === Window.Minimized && courtesy !== Background.InUse && Settings.suspendTabs)
+            [tabModel.currentId, tabModel.splitId].forEach(id => { const c = contents[id]; if (c && c.mayRest()) c.applyLife(2) })
+    }
+    function restShown() {
+        [tabModel.currentId, tabModel.splitId].forEach(id => { const c = contents[id]; if (c) courtesy === Background.Yield ? c.rest() : c.wake() })
+    }
+    // Texto de varias pestañas, también de las suspendidas: [{title, url, text}].
+    function readTabs(ids, done) {
+        const out = []
+        let left = ids.length
+        ids.forEach((id, i) => contents[id].readAll(text => {
+            out[i] = { title: tabModel.get(id, "title"), url: String(tabModel.get(id, "url")), text: text }
+            if (--left === 0) done(out.filter(p => p.text.trim() !== ""))
+        }))
+    }
+    function webTabs() {
+        const out = []
+        for (let i = 0; i < tabModel.count; ++i) if (!isInternal(tabModel.get(tabModel.idAt(i), "url")) && String(tabModel.get(tabModel.idAt(i), "url")) !== "") out.push(tabModel.idAt(i))
+        return out
+    }
+    function askAboutTabs(ids, text) { assistantOpen = true; assistantPanel.item.askAbout(ids, text) }
+    // Va a la pestaña que ya tiene esa dirección, o la abre.
+    function showUrl(url) {
+        const id = webTabs().find(t => String(tabModel.get(t, "url")) === String(url))
+        id ? tabModel.activate(id) : openTab(url)
     }
 
     // ---------- Estructura ----------

@@ -31,6 +31,7 @@
 #include <QJsonObject>
 #include <QTemporaryDir>
 #include <QtTest>
+#include "Background.h"
 
 class CoreTest : public QObject
 {
@@ -39,6 +40,61 @@ class CoreTest : public QObject
     QString path(const QString &n) { return m_dir.filePath(n); }
 
 private slots:
+    void pageText()
+    {
+        QTemporaryDir dir;
+        Database db(dir.filePath("t.db"));
+        HistoryStore h(&db);
+        HistoryModel::setStore(&h);
+        const QUrl a("https://a.test/uno"), b("https://b.test/dos");
+        h.addVisit(a, "Receta");
+        h.addVisit(a, "Receta");
+        h.addVisit(b, "Otra cosa");
+        h.setText(a, "El secreto de la abuela es ponerle un poco de <b>orégano</b> fresco a la salsa, al final de todo.");
+        h.setText(b, "corto");
+        QCOMPARE(h.textCount(), 1);
+        HistoryModel m;
+        m.setQuery("salsa oreg");
+        QCOMPARE(m.count(), 1); // dos visitas, una sola página; sin acento y a medio escribir
+        const QString excerpt = m.data(m.index(0), HistoryModel::Excerpt).toString();
+        QVERIFY(excerpt.contains("<b>salsa</b>"));
+        QVERIFY(excerpt.contains("&lt;b&gt;")); // lo que traía la página no se interpreta
+        m.setQuery("receta");
+        QCOMPARE(m.count(), 1);
+        m.setQuery("salsa \" OR * (");
+        QVERIFY(m.count() <= 1);
+        m.setQuery("salsa");
+        m.remove(0);
+        QCOMPARE(h.textCount(), 0); // el texto se va con la dirección
+        h.addVisit(a, "Receta");
+        h.setText(a, "El secreto de la abuela es ponerle un poco de orégano fresco a la salsa, al final de todo.");
+        h.forgetTexts("a.test");
+        QCOMPARE(h.textOf(a), QString());
+        h.setText(a, "El secreto de la abuela es ponerle un poco de orégano fresco a la salsa, al final de todo.");
+        h.clearSince(0);
+        QCOMPARE(h.textCount(), 0);
+        auto q = db.query("SELECT count(*) FROM page_text WHERE page_text MATCH 'salsa'");
+        QVERIFY(q.next());
+        QCOMPARE(q.value(0).toInt(), 0);
+    }
+
+    void courtesy()
+    {
+        using B = Background;
+        QCOMPARE(B::decide(1000, 9, true, "auto"), B::InUse);   // un cambio de ventana no cuenta
+        QCOMPARE(B::decide(8000, 9, true, "auto"), B::Behind);
+        QCOMPARE(B::decide(60000, 0, false, "auto"), B::Behind); // el equipo está tranquilo
+        QCOMPARE(B::decide(60000, 1, false, "auto"), B::Behind); // un pico suelto tampoco
+        QCOMPARE(B::decide(60000, 2, false, "auto"), B::Yield);
+        QCOMPARE(B::decide(60000, 0, true, "auto"), B::Yield);
+        QCOMPARE(B::decide(60000, 0, false, "always"), B::Yield);
+        QCOMPARE(B::decide(60000, 9, true, "never"), B::InUse);
+        QVERIFY(B::busy({35, 0, 8000, 16000, false}));
+        QVERIFY(B::busy({0, 1.4, 8000, 16000, false})); // un juego en una PC de muchos núcleos no deja a nadie esperando
+        QVERIFY(B::busy({0, 0, 800, 8000, false}));
+        QVERIFY(!B::busy({5, 0.3, 8000, 16000, false}));
+    }
+
     void address_data()
     {
         QTest::addColumn<QString>("text");

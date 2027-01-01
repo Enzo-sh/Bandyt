@@ -4,6 +4,8 @@
 
 | Medida | Efecto |
 |---|---|
+| Ceder el equipo cuando se usa otro programa | La página visible se pausa, el fondo se congela y se suspende, y el modelo de Quickzap se descarga |
+| Prioridad baja en segundo plano (systemd) | Si compiten, el sistema atiende primero al otro programa |
 | Congelar pestañas de fondo (1 min) | Dejan de usar CPU, siguen en memoria |
 | Suspender pestañas (10 min, o antes si queda menos del 10 % de RAM) | Se cierra su proceso; al volver se recargan |
 | Un proceso por sitio | Menos procesos repetidos |
@@ -18,6 +20,23 @@
 | Sin temporizadores en reposo | La interfaz no se redibuja si nada cambia |
 
 No se suspenden pestañas con audio, fijadas (solo se congelan), marcadas como excepción, ni con formularios a medio completar. Tampoco las que el motor informa como ocupadas.
+
+## Con otro programa adelante, versión 1.8
+
+Cuatro páginas pesadas (60 MB cada una y una tarea que ocupa 40 % de un núcleo), la ventana del navegador a la vista detrás de otra, y un programa que usa los dos núcleos. Un minuto después de cambiar de ventana. Cuatro corridas por navegador, con diferencias menores al 3 %; los MB son memoria propia.
+
+| | Procesador | Memoria |
+|---|---|---|
+| Bandyt 1.8 | 0 % | 254 a 262 MB |
+| Chromium 159 | 43 % de un núcleo | 643 MB |
+
+- Bandyt cede a los 15 segundos. Hasta entonces la página visible sigue.
+- Si ningún otro programa exige el equipo, la página visible no se pausa y gasta lo mismo que en Chromium.
+- Con la ventana minimizada: 0 %, contra 4,6 % de Bandyt 1.7 y 5 % de Chromium.
+- Chromium tiene su propio ahorro de memoria, que actúa más tarde que este minuto.
+- Cuánto más rápido va el otro programa no se pudo medir bien: en la máquina de prueba varía más por sí solo que por el navegador. El efecto de la prioridad baja tampoco, porque ahí no hay systemd; se comprobó que Bandyt la pide y la devuelve.
+
+Recién abierto sigue en 149 MB, y con una página en 167 a 175 MB.
 
 ## Mediciones de la versión 1.6
 

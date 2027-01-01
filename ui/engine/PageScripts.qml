@@ -16,6 +16,11 @@ QtObject {
             "  path.unshift(s); if (only(path.join(' > '))) break; }" +
             " const r = path.join(' > '); return only(r) ? r : '' })()"
 
+    // Texto para el índice del historial. Vacío si la página pide una contraseña o una tarjeta.
+    readonly property string glean: "(() => { if (document.querySelector('input[type=password],input[autocomplete^=cc-]')) return '';" +
+            " const m = document.querySelector('article, main, [role=main]'), t = m ? m.innerText : '';" +
+            " return (t.length > 400 ? t : document.body ? document.body.innerText : '').slice(0, 40000) })()"
+
     // Títulos con enlace de una página de resultados, y el texto que los acompaña.
     readonly property string results: "(() => { const out = [], seen = new Set();" +
             " for (const h of document.querySelectorAll('h2, h3, a.result-title, .result-title')) {" +

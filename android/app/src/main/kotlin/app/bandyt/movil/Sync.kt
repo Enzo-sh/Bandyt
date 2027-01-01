@@ -85,6 +85,26 @@ object Sync {
         return List(open.length()) { i -> open.getJSONObject(i).let { Entry(it.getString("u"), it.optString("t")) } }.filter { it.url.startsWith("http://") || it.url.startsWith("https://") }
     }
 
+    /** Pregunta a Quickzap en la PC, desde el hilo que la llama. Si la PC cambió de dirección, la busca. */
+    fun ask(context: Context, question: JSONObject, keep: (java.net.HttpURLConnection) -> Unit, part: (JSONObject) -> Unit) {
+        val c = context.applicationContext
+        val p = store(c)
+        val id = p.getString("yo", "")!!
+        val key = p.getString("clave", "")!!
+        if (!atHome(c)) throw java.io.IOException("sin red de la casa")
+        var heard = false
+        fun go(address: String) {
+            val order = synchronized(this) { maxOf(p.getLong("ordenq", 0) + 1, System.currentTimeMillis()).also { p.edit().putLong("ordenq", it).commit() } }
+            Link.ask(address, key, id, order, question, keep) { heard = true; part(it) }
+        }
+        try { go(p.getString("direccion", "")!!) } catch (e: Link.Refused) { throw e } catch (e: java.io.IOException) {
+            if (heard) throw e
+            val found = Link.find(id) ?: throw e
+            p.edit().putString("direccion", found).apply()
+            go(found)
+        }
+    }
+
     /** Con datos móviles no se intenta: la PC está en la red de la casa. */
     private fun atHome(c: Context): Boolean {
         val m = c.getSystemService(ConnectivityManager::class.java)

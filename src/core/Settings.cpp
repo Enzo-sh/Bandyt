@@ -34,6 +34,7 @@ const QVariantMap &Settings::defaults()
         {"suspendTabs", true},
         {"freezeAfterSec", 60},
         {"discardAfterMin", 10},
+        {"yieldMode", "auto"},          // con otro programa adelante: auto | always | never
         {"suspendExceptions", QStringList{}},
         {"sharedProcesses", true},      // un proceso por sitio
         {"hardwareAcceleration", true},
@@ -54,6 +55,7 @@ const QVariantMap &Settings::defaults()
         {"hideAds", true},              // ocultar los huecos y anuncios propios del sitio
         {"ownFilters", ""},             // reglas propias, sintaxis de Adblock Plus
         // Traducción
+        {"phoneAssistant", true},       // Quickzap contesta a los teléfonos vinculados
         {"syncTabs", true},             // mostrar las pestañas de esta PC en el teléfono
         {"readerStyle", ""},            // JSON: tamaño, ancho, tono y letra del modo lectura
         {"translateOffer", true},
@@ -61,6 +63,8 @@ const QVariantMap &Settings::defaults()
         {"translateAlways", QStringList{}},
         {"thirdPartyCookies", true},
         {"rememberHistory", true},
+        {"indexPages", true},           // texto de las páginas, para buscar por contenido
+        {"indexExceptions", QStringList{}},
         // Contraseñas y actualizaciones
         {"savePasswords", true},
         {"autofillPasswords", true},

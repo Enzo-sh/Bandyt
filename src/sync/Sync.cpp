@@ -1,3 +1,4 @@
+#include <memory>
 #include "Sync.h"
 #include "BookmarkModel.h"
 #include "QrCode.h"
@@ -320,48 +321,97 @@ QJsonArray Sync::merge(BookmarkStore *store, const QJsonArray &remote, qint64 of
     return out;
 }
 
-void Sync::sync(QTcpSocket *s, const QJsonObject &o)
+qsizetype Sync::known(const QJsonObject &o, const QByteArray &purpose, const QString &counter, QJsonObject *in)
 {
     const QString id = o["d"].toString();
     for (qsizetype i = 0; i < m_devices.size(); ++i) {
         QJsonObject d = m_devices[i].toObject();
         if (d["id"].toString() != id)
             continue;
-        const QByteArray key = unbase(d["clave"]);
         bool ok = false;
-        const QJsonObject in = opened(key, o["c"], "bandyt-pedido-1:" + id.toUtf8(), &ok);
+        *in = opened(unbase(d["clave"]), o["c"], purpose + id.toUtf8(), &ok);
         // Cada pedido lleva un número mayor que el anterior: uno capturado en la red y repetido no entra.
-        if (!ok || !in.contains("ahora") || !(in["orden"].toDouble() > d["orden"].toDouble()))
-            break;
-        d["orden"] = in["orden"];
-        const qint64 now = QDateTime::currentMSecsSinceEpoch();
-        // Los relojes no siempre coinciden: se corrige la diferencia si pasa de dos segundos.
-        qint64 offset = now - qint64(in["ahora"].toDouble());
-        if (std::abs(offset) < 2000)
-            offset = 0;
-        QJsonObject out{{"ahora", double(now)}, {"nombre", m_name}, {"marcadores", merge(m_bookmarks, in["marcadores"].toArray(), offset)},
-                        {"pestanas", m_tabs()}, {"abrir", d["enviar"].toArray()}};
-        QJsonArray tabs;
-        for (const auto &t : in["pestanas"].toArray())
-            if (const QUrl u(t.toObject()["u"].toString()); (u.scheme() == "http" || u.scheme() == "https") && tabs.size() < 200)
-                tabs << QJsonObject{{"u", u.toString()}, {"t", t.toObject()["t"].toString().left(300)}};
-        d["pestanas"] = tabs;
-        d["visto"] = double(now);
-        d.remove("enviar");
-        if (const QString n = tidy(in["nombre"].toString()); !n.isEmpty())
-            d["nombre"] = n;
+        if (!ok || !(in->value("orden").toDouble() > d[counter].toDouble()))
+            return -1;
+        d[counter] = in->value("orden");
         m_devices[i] = d;
-        save();
-        // La respuesta se ata al número único de este pedido.
-        reply(s, 200, compact(sealed(key, out, "bandyt-respuesta-1:" + o["c"].toString().left(16).toLatin1())));
-        int shown = 0;
-        for (const auto &v : in["abrir"].toArray())
-            if (const QUrl u(v.toObject()["u"].toString()); (u.scheme() == "http" || u.scheme() == "https") && ++shown <= 20)
-                emit arrived(u.toString(), v.toObject()["t"].toString().left(300), d["nombre"].toString());
-        emit changed();
-        return;
+        return i;
     }
-    reply(s, 403, "{}");
+    return -1;
+}
+
+void Sync::sync(QTcpSocket *s, const QJsonObject &o)
+{
+    QJsonObject in;
+    const qsizetype i = known(o, "bandyt-pedido-1:", "orden", &in);
+    if (i < 0 || !in.contains("ahora"))
+        return reply(s, 403, "{}");
+    QJsonObject d = m_devices[i].toObject();
+    const QByteArray key = unbase(d["clave"]);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    // Los relojes no siempre coinciden: se corrige la diferencia si pasa de dos segundos.
+    qint64 offset = now - qint64(in["ahora"].toDouble());
+    if (std::abs(offset) < 2000)
+        offset = 0;
+    QJsonObject out{{"ahora", double(now)}, {"nombre", m_name}, {"marcadores", merge(m_bookmarks, in["marcadores"].toArray(), offset)},
+                    {"pestanas", m_tabs()}, {"abrir", d["enviar"].toArray()}, {"quickzap", bool(m_ask)}};
+    QJsonArray tabs;
+    for (const auto &t : in["pestanas"].toArray())
+        if (const QUrl u(t.toObject()["u"].toString()); (u.scheme() == "http" || u.scheme() == "https") && tabs.size() < 200)
+            tabs << QJsonObject{{"u", u.toString()}, {"t", t.toObject()["t"].toString().left(300)}};
+    d["pestanas"] = tabs;
+    d["visto"] = double(now);
+    d.remove("enviar");
+    if (const QString n = tidy(in["nombre"].toString()); !n.isEmpty())
+        d["nombre"] = n;
+    m_devices[i] = d;
+    save();
+    // La respuesta se ata al número único de este pedido.
+    reply(s, 200, compact(sealed(key, out, "bandyt-respuesta-1:" + o["c"].toString().left(16).toLatin1())));
+    int shown = 0;
+    for (const auto &v : in["abrir"].toArray())
+        if (const QUrl u(v.toObject()["u"].toString()); (u.scheme() == "http" || u.scheme() == "https") && ++shown <= 20)
+            emit arrived(u.toString(), v.toObject()["t"].toString().left(300), d["nombre"].toString());
+    emit changed();
+}
+
+// ---------- Quickzap ----------
+void Sync::ask(QTcpSocket *s, const QJsonObject &o)
+{
+    QJsonObject in;
+    const qsizetype i = known(o, "bandyt-pregunta-1:", "ordenq", &in);
+    const QString text = in["message"].toString().trimmed().left(8000);
+    if (i < 0 || text.isEmpty() || !m_ask || s->property("pregunta").toBool())
+        return reply(s, 403, "{}");
+    save();
+    QJsonObject question{{"message", text}, {"learn", true}, {"can_search", false}};
+    if (in["conversation_id"].isDouble())
+        question["conversation_id"] = in["conversation_id"];
+    if (in["page"].isObject())
+        question["page"] = in["page"];
+    if (in["pages"].isArray())
+        question["pages"] = in["pages"];
+    s->setProperty("pregunta", true);
+    s->write("HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
+    // Cada parte va atada a este pedido y a su posición: no se puede quitar, repetir ni cambiar de lugar.
+    const QByteArray key = unbase(m_devices[i].toObject()["clave"]), bound = "bandyt-parte-1:" + o["c"].toString().left(16).toLatin1() + ':';
+    auto number = std::make_shared<int>(0);
+    const QPointer<QTcpSocket> socket = s;
+    const auto part = [socket, key, bound, number](const QJsonObject &p) {
+        if (!socket || socket->state() != QAbstractSocket::ConnectedState)
+            return;
+        socket->write(compact(sealed(key, p, bound + QByteArray::number((*number)++))) + '\n');
+        if (p["fin"].toBool())
+            socket->disconnectFromHost();
+    };
+    QObject *job = m_ask(question, part);
+    if (!job)
+        return;
+    connect(s, &QTcpSocket::disconnected, job, &QObject::deleteLater);
+    // El modelo puede tardar en cargar: una señal cada tanto muestra que la PC sigue ahí.
+    auto *pulse = new QTimer(job);
+    connect(pulse, &QTimer::timeout, job, [part] { part({{"type", "wait"}}); });
+    pulse->start(8000);
 }
 
 // ---------- Servidor: lo mínimo de HTTP ----------
@@ -379,7 +429,7 @@ void Sync::accept()
             s->deleteLater();
         });
         connect(s, &QObject::destroyed, this, [this, s] { m_buffers.remove(s); });
-        QTimer::singleShot(90000, s, &QTcpSocket::abort);
+        QTimer::singleShot(90000, s, [s] { if (!s->property("pregunta").toBool()) s->abort(); });
         connect(s, &QTcpSocket::readyRead, this, [this, s] {
             if (!m_buffers.contains(s))
                 return void(s->readAll());
@@ -428,5 +478,7 @@ void Sync::handle(QTcpSocket *s, const QByteArray &method, const QByteArray &pat
         return pair(s, o);
     if (path == "/sincronizar")
         return sync(s, o);
+    if (path == "/preguntar")
+        return ask(s, o);
     reply(s, 404, {});
 }

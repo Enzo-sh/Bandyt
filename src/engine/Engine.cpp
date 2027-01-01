@@ -181,13 +181,17 @@ void Engine::setExcepted(const QString &host, bool excepted)
     m_p.settings->set("filterExceptions", list);
 }
 
-QVariantList Engine::planSuspension(TabModel *tabs) const
+QVariantList Engine::planSuspension(TabModel *tabs, int level) const
 {
     SuspendRules r;
     r.enabled = m_p.settings->get("suspendTabs").toBool();
     r.freezeAfterMs = m_p.settings->get("freezeAfterSec").toLongLong() * 1000;
     r.discardAfterMs = m_p.settings->get("discardAfterMin").toLongLong() * 60'000;
     r.exceptions = m_p.settings->get("suspendExceptions").toStringList();
+    if (level > 0) // se usa otro programa: lo que no se ve se detiene ya
+        r.freezeAfterMs = 0;
+    if (level > 1) // y además hace falta la memoria
+        r.discardAfterMs = std::min<qint64>(r.discardAfterMs, 60'000);
     r.memoryPressure = r.enabled && m_p.stats->underPressure();
     QVariantList out;
     for (const auto &a : tabs->planSuspension(TabModel::clockMs(), r))

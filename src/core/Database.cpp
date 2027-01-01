@@ -102,4 +102,19 @@ void Database::migrate()
         query("PRAGMA user_version=3");
         commit();
     }
+    if (version < 4) {
+        // Texto de las páginas visitadas. Se va con la dirección, la borre quien la borre.
+        transaction();
+        query("CREATE VIRTUAL TABLE page_text USING fts5(body, tokenize='unicode61 remove_diacritics 2')");
+        auto made = query("SELECT 1 FROM sqlite_master WHERE name='page_text'");
+        if (made.next()) {
+            made.finish();
+            query("CREATE TABLE page_seen(id INTEGER PRIMARY KEY, at INTEGER NOT NULL)");
+            query("CREATE INDEX page_seen_at ON page_seen(at)");
+            query("CREATE TRIGGER urls_gone AFTER DELETE ON urls BEGIN DELETE FROM page_text WHERE rowid=OLD.id;"
+                  " DELETE FROM page_seen WHERE id=OLD.id; END");
+        }
+        query("PRAGMA user_version=4");
+        commit();
+    }
 }

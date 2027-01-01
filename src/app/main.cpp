@@ -1,5 +1,6 @@
 #include "Assistant.h"
 #include "Backdrop.h"
+#include "Background.h"
 #include "BookmarkModel.h"
 #include "Database.h"
 #include "DownloadManager.h"
@@ -104,6 +105,10 @@ int main(int argc, char *argv[])
         return 0;
     instance.listen();
 
+    // Antes de que el motor cree sus procesos, para que queden todos en el mismo grupo.
+    Background background;
+    background.claimOwnGroup();
+
     for (const char *f : {"Onest_400Regular", "Onest_500Medium", "Onest_600SemiBold"})
         QFontDatabase::addApplicationFont(QString(":/bandyt/fonts/%1.ttf").arg(f));
     QFont font("Onest");
@@ -130,6 +135,12 @@ int main(int argc, char *argv[])
     VaultModel::setVault(&vault);
     auto assistant = std::make_unique<Assistant>(dataDir);
     AssistantChat::setAssistant(assistant.get());
+    sync.setAsk([&](const QJsonObject &question, const Sync::Part &part) -> QObject * {
+        if (settings.get("assistant").toBool() && settings.get("phoneAssistant").toBool() && assistant->available())
+            return assistant->relay(question, part);
+        part({{"type", "error"}, {"message", "Quickzap está desactivada para los teléfonos en esta PC."}, {"fin", true}});
+        return nullptr;
+    });
     ProcessStats stats;
     Updater updater;
     updater.schedule(settings.get("autoUpdate").toBool());
@@ -154,6 +165,7 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance(uri, 1, 0, "Tiles", &tiles);
     qmlRegisterSingletonInstance(uri, 1, 0, "Session", &session);
     qmlRegisterSingletonInstance(uri, 1, 0, "Stats", &stats);
+    qmlRegisterSingletonInstance(uri, 1, 0, "Background", &background);
     qmlRegisterSingletonInstance(uri, 1, 0, "System", &system);
     qmlRegisterSingletonInstance(uri, 1, 0, "Speaker", &speaker);
     qmlRegisterSingletonInstance(uri, 1, 0, "Permissions", &permissions);

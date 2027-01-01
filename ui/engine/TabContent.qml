@@ -47,6 +47,43 @@ Item {
     function requestClose() { if (web) web.requestClose(); else browser.tabs.close(tabId) }
     function applyLife(life) { if (web) web.applyLife(life) }
 
+    // ---- Quieta: una foto de la página en lugar de la página, mientras otro programa necesita el equipo ----
+    property bool still: false
+    property var photo: null
+    function mayRest() {
+        return !!web && !web.failure && !loading && !browser.pageFullscreen && !browser.tabs.get(tabId, "audible") && !browser.tabs.get(tabId, "keepAlive")
+            && Speaker.owner !== web.voice && !web.translating && Settings.suspendExceptions.indexOf(Urls.prettyHost(url)) < 0
+    }
+    function rest() {
+        if (still || !shown || !mayRest() || !Settings.suspendTabs || browser.visibility === Window.Minimized) return
+        web.whenIdle(() => {
+            if (Background.level !== Background.Yield || still || !web) return
+            web.grabToImage(r => { if (Background.level === Background.Yield && web) { photo = r; still = true; settle.restart() } })
+        })
+    }
+    function wake() { settle.stop(); again.stop(); still = false; photo = null }
+    Timer { id: settle; interval: 400; onTriggered: content.web && content.web.quiet() ? content.web.applyLife(2) : content.wake() } // en una llamada no se toca
+    Timer { id: again; interval: 15000; onTriggered: content.rest() }
+
+    // Todo el texto de la pestaña. Si está suspendida, el que quedó guardado; si no hay, se carga.
+    function readAll(done) {
+        if (!web || web.lifecycleState === 2) {
+            const kept = browser.isPrivate ? "" : History.textOf(url)
+            if (kept) return done(kept)
+            if (web) web.lifecycleState = 0
+            else start()
+        } else if (web.lifecycleState === 1) web.lifecycleState = 0
+        let tries = 0
+        const look = () => {
+            if (!content || !content.browser) return done("")
+            if ((!web || loading || !web.painted) && ++tries < 50) return later(look, 250)
+            web ? web.readText(done, true) : done("")
+        }
+        later(look, 30)
+    }
+    readonly property Component onceLater: Component { Timer { property var run; running: true; onTriggered: { run(); destroy() } } }
+    function later(run, ms) { onceLater.createObject(content, { run: run, interval: ms }) }
+
     onShownChanged: if (shown) start()
     onInternalChanged: if (internal) { started = false; browser.tabs.set(tabId, "life", 0); browser.tabs.set(tabId, "pid", 0) }
     // Más tarde: si la pestaña se está insertando, cambiar el modelo ahora le pondría el título a otra.
@@ -74,7 +111,35 @@ Item {
             browser: content.browser
             target: content.url
             typed: content.typed
-            visible: content.visible && !failure
+            visible: content.visible && !failure && !content.still
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        active: content.still
+        sourceComponent: Item {
+            Image { anchors.fill: parent; source: content.photo ? content.photo.url : ""; cache: false; fillMode: Image.Pad; horizontalAlignment: Image.AlignLeft; verticalAlignment: Image.AlignTop }
+            Rectangle {
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 18 }
+                width: pause.width + 50; height: 34; radius: 17; color: Theme.raised; border.color: Theme.line
+                Icon { x: 14; name: "moon"; size: 16; color: Theme.textSoft; anchors.verticalCenter: parent.verticalCenter }
+                Label { id: pause; x: 38; height: parent.height; text: "En pausa mientras usás otro programa"; color: Theme.textSoft }
+            }
+        }
+    }
+    HoverHandler { // mover el puntero encima la despierta; que esté apoyado ahí, no
+        id: glance
+        property point from: Qt.point(-1, -1)
+        enabled: content.still || again.running
+        onEnabledChanged: from = Qt.point(-1, -1)
+        onPointChanged: {
+            const p = point.scenePosition
+            if (!hovered || (p.x === 0 && p.y === 0)) return
+            if (from.x < 0) { from = p; return }
+            if (Math.abs(p.x - from.x) + Math.abs(p.y - from.y) < 4) return
+            from = p
+            if (content.still) content.wake()
+            again.restart()
         }
     }
     Loader {

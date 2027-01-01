@@ -18,6 +18,12 @@ La base es la de Chromium: cada página corre en un proceso aislado, sin acceso 
 
 El texto de páginas, apuntes y memorias ajenas se le pasa al modelo marcado como material de consulta. Eso reduce el riesgo de que una página le dé órdenes, no lo elimina; Quickzap no puede actuar en el navegador ni en tu equipo. Una corrección sin verificar nunca se usa, y las ventanas privadas no guardan nada.
 
+## Texto de las páginas
+
+- Está en `bandyt.db`, en una carpeta que solo lee tu usuario, sin cifrar, igual que el historial de cualquier navegador.
+- No se guarda en ventanas privadas ni si la página tiene un campo de contraseña o de tarjeta. Para un correo o un banco, apagalo en el candado del sitio.
+- Borrar una página, un rango o todo el historial borra también su texto.
+
 ## Contraseñas
 
 - Cifradas con AES-256-GCM. La clave la guarda el llavero del sistema, no Bandyt. Si no hay llavero, la protege una clave maestra que elegís (scrypt, 64 MB); si la olvidás, no se pueden recuperar.
@@ -35,6 +41,7 @@ El texto de páginas, apuntes y memorias ajenas se le pasa al modelo marcado com
 - Solo responde a equipos de la red local, y solo si hay un teléfono vinculado o estás vinculando uno.
 - El QR lleva una clave de un solo uso, que no viaja por la red. Después hay que aceptar el teléfono en la PC.
 - Cada teléfono tiene su clave AES-256-GCM. Cada mensaje está atado a su función: una respuesta no sirve como pedido. Los pedidos van numerados, y uno capturado y repetido se rechaza.
+- Las preguntas a Quickzap usan otra numeración y otra función. Cada parte de la respuesta está atada al pedido y a su lugar: si alguien quita o cambia una, el teléfono lo nota. Se apaga en `bandyt:dispositivos`.
 - No se comparten historial, contraseñas ni ventanas privadas. Se pueden excluir las pestañas.
 - La página que abre el QR llega por HTTP, sin cifrar. Vinculá en una red de confianza, no en la de un bar.
 - Desvincular borra la clave. Quien copie la carpeta de datos de la PC se lleva también esas claves.

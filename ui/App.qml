@@ -53,6 +53,16 @@ QtObject {
         w.bringToFront()
     }
 
+    // Con otro programa adelante, Bandyt se achica. El detalle está en src/platform/Background.h.
+    readonly property bool inFront: Qt.application.state === Qt.ApplicationActive
+    onInFrontChanged: Background.away = !inFront
+    readonly property Binding courtesy: Binding { target: Background; property: "mode"; value: Settings.yieldMode }
+    readonly property Connections onLevel: Connections {
+        target: Background
+        function onLevelChanged() { if (Background.level === Background.Yield) Assistant.rest() }
+    }
+    readonly property Timer longGone: Timer { interval: 180000; running: Background.level === Background.Behind; onTriggered: Assistant.rest() }
+
     function start() {
         if (launchMode === "private") return openPrivate(launchUrls)
         let opened = 0

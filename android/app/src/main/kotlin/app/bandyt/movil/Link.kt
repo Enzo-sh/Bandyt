@@ -88,6 +88,36 @@ object Link {
         return JSONObject(open(key, answer.getString("c"), "bandyt-respuesta-1:" + sealed.take(16)))
     }
 
+    /**
+     * Pregunta a Quickzap de la PC. Llama a part con cada parte y vuelve cuando terminó. Cada una viene atada a este pedido
+     * y a su lugar: si falta, sobra o cambia una, no se abre. keep permite cortar desde otro hilo con disconnect().
+     */
+    fun ask(address: String, key: String, id: String, order: Long, question: JSONObject, keep: (HttpURLConnection) -> Unit = {}, part: (JSONObject) -> Unit) {
+        val sealed = seal(key, question.put("orden", order).toString(), "bandyt-pregunta-1:$id")
+        val http = URL("http://$address/preguntar").openConnection(java.net.Proxy.NO_PROXY) as HttpURLConnection
+        try {
+            http.connectTimeout = 2500
+            http.readTimeout = 25000 // la PC da una señal cada 8 segundos mientras piensa
+            http.instanceFollowRedirects = false
+            http.requestMethod = "POST"
+            http.doOutput = true
+            val data = JSONObject().put("d", id).put("c", sealed).toString().toByteArray()
+            http.setFixedLengthStreamingMode(data.size)
+            keep(http)
+            http.outputStream.use { it.write(data) }
+            if (http.responseCode == 403) throw Refused()
+            if (http.responseCode != 200) throw IOException("respuesta ${http.responseCode}")
+            val lines = http.inputStream.bufferedReader()
+            var n = 0
+            while (true) {
+                val line = lines.readLine() ?: throw IOException("se cortó")
+                val p = JSONObject(open(key, JSONObject(line).getString("c"), "bandyt-parte-1:${sealed.take(16)}:${n++}"))
+                part(p)
+                if (p.optBoolean("fin")) return
+            }
+        } finally { http.disconnect() }
+    }
+
     fun marks(answer: JSONObject): List<Mark> {
         val a = answer.getJSONArray("marcadores")
         return List(a.length()) { i -> a.getJSONObject(i).let { Mark(it.getString("u"), it.optString("t"), it.optString("f"), it.getDouble("a").toLong(), it.optBoolean("d")) } }

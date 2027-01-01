@@ -237,7 +237,7 @@ WebEngineView {
         tabs.set(tabId, "icon", icon)
         if (!browser.isPrivate) History.setIcon(url, icon)
     }
-    onRecentlyAudibleChanged: tabs.set(tabId, "audible", recentlyAudible)
+    onRecentlyAudibleChanged: on => tabs.set(tabId, "audible", on)
     onAudioMutedChanged: tabs.set(tabId, "muted", audioMuted)
     onRenderProcessPidChanged: tabs.set(tabId, "pid", renderProcessPid)
     onLifecycleStateChanged: tabs.set(tabId, "life", 1 + lifecycleState)
@@ -256,6 +256,20 @@ WebEngineView {
         if (!remembers() || failure || bare === String(recorded)) return
         recorded = bare
         History.addVisit(url, title)
+        gleaned = false
+    }
+
+    // ---- Texto para buscar en el historial. Solo de lo que se miró unos segundos. ----
+    property bool gleaned: true
+    Timer {
+        interval: 4000
+        running: !view.gleaned && view.visible && !view.loading
+        onTriggered: {
+            view.gleaned = true
+            const from = String(view.url), host = Urls.host(view.url)
+            if (!view.remembers() || !Settings.indexPages || view.loginForm || view.failure || Settings.indexExceptions.some(e => host === e || host.endsWith("." + e))) return
+            view.runJavaScript(PageScripts.glean, WebEngineScript.ApplicationWorld, text => { if (text && String(view.url) === from) History.setText(view.url, text) })
+        }
     }
 
     onLoadingChanged: info => {
@@ -451,10 +465,10 @@ WebEngineView {
     }
 
     // Texto visible, para preguntarle a Quickzap por esta página.
-    function readText(callback) {
-        runJavaScript("(() => { const s = String(getSelection()); if (s.length > 200) return s;" +
+    function readText(callback, whole) {
+        runJavaScript("(() => { const s = " + (whole ? "''" : "String(getSelection())") + "; if (s.length > 200) return s;" +
                       " const m = document.querySelector('article, main, [role=main]'); const t = m ? m.innerText : '';" +
-                      " return (t.length > 400 ? t : document.body.innerText).slice(0, 20000) })()",
+                      " return (t.length > 400 ? t : document.body ? document.body.innerText : '').slice(0, " + (whole ? 60000 : 20000) + ") })()",
                       WebEngineScript.ApplicationWorld, r => callback(String(r || "")))
     }
 
@@ -495,6 +509,13 @@ WebEngineView {
         if (lifecycleState === WebEngineView.LifecycleState.Active)
             runJavaScript(dirtyProbe, WebEngineScript.ApplicationWorld, result => { dirty = result === true; settle(life) })
         else settle(life)
+    }
+    // Nada que el motor considere en curso: llamadas, grabaciones, herramientas abiertas.
+    function quiet() { return recommendedState !== WebEngineView.LifecycleState.Active }
+    // Un video grande andando, aunque sea sin sonido, es algo que se está mirando.
+    function whenIdle(done) {
+        runJavaScript("[...document.querySelectorAll('video')].some(v => { const r = v.getBoundingClientRect(); return !v.paused && !v.ended && r.width * r.height > innerWidth * innerHeight * 0.2 && r.bottom > 0 && r.top < innerHeight })",
+                      WebEngineScript.ApplicationWorld, playing => { if (!playing) done() })
     }
     function settle(life) {
         // El motor sabe si hay audio, llamadas, herramientas abiertas, etc.

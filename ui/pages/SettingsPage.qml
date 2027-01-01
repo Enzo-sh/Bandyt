@@ -137,6 +137,8 @@ Rectangle {
     } }
     Component { id: performance; Column {
         Check { key: "suspendTabs"; label: "Suspender pestañas inactivas"; note: "No se suspenden las que tienen audio, llamadas, descargas o formularios a medio escribir" }
+        Option { label: "Cuando usás otro programa"; note: "Bandyt baja su prioridad y detiene lo que no ves. Si el equipo está exigido o hay un juego, también pausa la página que quedó a la vista y libera memoria. Lo que suena o una llamada siguen"
+            DropDown { width: 190; options: [{ value: "auto", text: "Ceder si hace falta" }, { value: "always", text: "Ceder siempre" }, { value: "never", text: "No cambiar nada" }]; value: Settings.yieldMode; onPicked: v => Settings.yieldMode = v } }
         Option { label: "Congelar después de"; note: "La página queda en memoria pero deja de usar el procesador"; enabled: Settings.suspendTabs; opacity: enabled ? 1 : 0.4; DropDown { width: 150; options: [{ value: 20, text: "20 segundos" }, { value: 60, text: "1 minuto" }, { value: 300, text: "5 minutos" }]; value: Settings.freezeAfterSec; onPicked: v => Settings.freezeAfterSec = v } }
         Option { label: "Liberar la memoria después de"; note: "Se recarga al volver. Las pestañas fijadas solo se congelan"; enabled: Settings.suspendTabs; opacity: enabled ? 1 : 0.4; DropDown { width: 150; options: [{ value: 5, text: "5 minutos" }, { value: 10, text: "10 minutos" }, { value: 30, text: "30 minutos" }, { value: 120, text: "2 horas" }]; value: Settings.discardAfterMin; onPicked: v => Settings.discardAfterMin = v } }
         Option { visible: Settings.suspendExceptions.length > 0; height: visible ? Math.max(56, chips.height + 24) : 0; label: "Sitios que no se suspenden"
@@ -247,6 +249,10 @@ Rectangle {
         id: priv
         Check { key: "thirdPartyCookies"; label: "Permitir cookies de terceros"; note: "Sin ellas algunos inicios de sesión y contenidos incrustados fallan" }
         Check { key: "rememberHistory"; label: "Guardar el historial" }
+        Check { key: "indexPages"; label: "Buscar también por el texto de las páginas"; note: "Guarda en tu equipo el texto de hasta 6.000 páginas. No lo hace en ventanas privadas ni en páginas con contraseña o tarjeta. Al apagarlo se borra"
+            onChanged: if (!Settings.indexPages) History.forgetTexts() }
+        Option { visible: Settings.indexExceptions.length > 0; height: visible ? Math.max(56, silent.height + 24) : 0; label: "Sitios cuyo texto no se guarda"
+            Flow { id: silent; width: 330; spacing: 6; Repeater { model: Settings.indexExceptions; PushButton { required property string modelData; implicitHeight: 28; text: modelData; iconName: "close"; onClicked: { const m = modelData; Settings.indexExceptions = Settings.indexExceptions.filter(s => s !== m) } } } } }
         Option { label: "Contraseñas"; note: "Cifradas con una clave que guarda el llavero de tu sistema"; PushButton { text: "Administrar"; iconName: "key"; onClicked: page.browser.openInternal("bandyt:claves") } }
         Option { label: "Datos de navegación"; PushButton { text: "Borrar datos"; iconName: "trash"; onClicked: clear.open() } }
         Heading { text: "Cuando un sitio pide permiso" }

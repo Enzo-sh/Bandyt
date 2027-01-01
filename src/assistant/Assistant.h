@@ -9,6 +9,7 @@
 #include <QProcess>
 #include <QTimer>
 #include <QUrl>
+#include <functional>
 
 // Quickzap: la IA local del usuario. Bandyt la enciende al usarla, habla con su
 // API en 127.0.0.1 y la apaga tras un rato sin uso. Nada sale del equipo.
@@ -48,6 +49,13 @@ public:
     // Suma a la memoria un archivo de texto o la memoria que compartió otra persona.
     Q_INVOKABLE void addFile(const QUrl &file, const QJSValue &done);
     Q_INVOKABLE bool save(const QUrl &file, const QVariantMap &data);
+    // Suelta la memoria del modelo sin esperar a que venza. No corta una respuesta en curso.
+    Q_INVOKABLE void rest();
+    // Pregunta que llega de un teléfono vinculado. Avisa cada parte de la respuesta; la última trae "fin".
+    // Borrar lo que devuelve corta la respuesta.
+    using Part = std::function<void(const QJsonObject &)>;
+    QObject *relay(const QJsonObject &question, const Part &part);
+    void markUsed() { m_used = true; }
     void touch() { m_idle.start(); }
     void setBusy(bool busy) { m_busy += busy ? 1 : -1; touch(); }
     QNetworkAccessManager *net() { return &m_net; }
@@ -75,6 +83,7 @@ private:
     QNetworkAccessManager m_net;
     QTimer m_idle;
     int m_busy = 0;
+    bool m_used = false; // el modelo puede estar cargado
     bool m_webOpen = false;
 };
 
@@ -99,6 +108,8 @@ public:
 
     // El texto de la página va aparte: Quickzap lo trata como material de consulta, no como instrucciones.
     Q_INVOKABLE void ask(const QString &question, const QString &pageTitle = {}, const QString &pageText = {});
+    // Sobre varias pestañas a la vez: [{title, url, text}].
+    Q_INVOKABLE void askPages(const QString &question, const QVariantList &pages);
     // Respuesta de una búsqueda, con los resultados que ya están en pantalla. No queda guardada.
     Q_INVOKABLE void search(const QString &query, const QVariantList &results);
     Q_INVOKABLE void stop();
@@ -136,6 +147,7 @@ private:
     QByteArray m_buffer;
     QString m_queued;
     QJsonObject m_page;
+    QJsonArray m_pages;
     QJsonArray m_results;
     bool m_searching = false, m_withResults = false;
     QString m_waiting; // pregunta que espera resultados del buscador

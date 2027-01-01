@@ -4,10 +4,11 @@
 
 Navegador web liviano para Linux y Android, con una IA local que aprende de lo que le corregís.
 
-- **Liviano:** duerme las pestañas que no usás y la interfaz no abre procesos propios.
+- **Te deja el equipo libre:** mientras usás otro programa se detiene, baja su prioridad y devuelve memoria. Al volver sigue donde estaba.
 - **Sin anuncios:** los bloquea en la red y en la página, con excepciones y reglas propias.
 - **Privado:** bloquea rastreadores, usa HTTPS primero, traduce páginas en tu equipo y no envía estadísticas.
-- **Con Quickzap:** responde sobre tus búsquedas y sobre la página abierta, con un modelo que corre en tu equipo.
+- **Con Quickzap:** compara tus pestañas, responde sobre la página y tus búsquedas, y también contesta en el teléfono, con un modelo que corre en tu PC.
+- **Encuentra lo que leíste:** el historial busca por lo que decía la página, no solo por el título.
 
 > **En desarrollo.** Puede tener errores. Quickzap puede cometer varios: verificá lo importante.
 
@@ -49,6 +50,8 @@ La IA local viene en `extras/quickzap`. Se usa desde la barra de direcciones, co
 
 - Se enciende al usarla y se apaga tras 10 minutos sin uso. El modelo ocupa memoria mientras está cargado, y eso lo maneja Ollama.
 - Al preguntar por una página se usan como mucho 6.000 caracteres de su texto.
+- **Varias pestañas a la vez.** «Compará estos tres productos» o «resumí lo que tengo abierto»: lee hasta 8 pestañas, también las suspendidas, y cita de cuál sale cada dato. Las elegís con el botón de capas, o preguntás por un grupo desde su menú.
+- **En el teléfono.** Con el teléfono vinculado, la app de Android le pregunta al modelo de tu PC por la red de tu casa, cifrado.
 - **Responde sobre los resultados.** Al buscar, una ventanita muestra la respuesta con sus fuentes. Primero mira la memoria corroborada; si no alcanza, el modelo lee los resultados que ya están en pantalla. Se cambia en Ajustes, Búsqueda. Funciona con DuckDuckGo, Google, Brave, Bing, Startpage y un buscador propio; no aparece en ventanas privadas.
 - **Aprende en el chat.** Si se equivoca, escribile la respuesta correcta, por ejemplo «no, mide 2345 metros», o «acordate de que…». Busca pruebas y te avisa debajo del mensaje si lo aprendió, si está en duda o si no encontró nada. Solo usa lo verificado, o lo que confirmes vos.
 - **Investiga sola.** Ante una pregunta de datos, busca en la web con tu buscador y lee solo sitios confiables: organismos públicos, universidades, enciclopedias, agencias de noticias y documentación oficial. Podés sumar otros en `bandyt:memoria`. Lo que puede cambiar, como precios o cargos, lo busca cada vez y no lo guarda.
@@ -70,6 +73,8 @@ Borrá `~/.local/share/bandyt-app`, `~/.local/bin/bandyt` y `~/.local/share/appl
 
 ## Qué incluye
 
+- **Cede los recursos.** Con otro programa adelante congela enseguida las pestañas que no se ven. Si el equipo está exigido o hay un juego, también pausa la página visible, libera memoria y descarga el modelo de Quickzap. La música, las llamadas, los videos que estés mirando y los sitios que exceptúes siguen. Se cambia en Ajustes, Rendimiento.
+- **Historial por contenido.** Guarda en tu equipo el texto de las páginas que mirás unos segundos, hasta 6.000. Nunca en ventanas privadas ni en páginas con contraseña o tarjeta. Se apaga del todo, o por sitio desde el candado.
 - **Actualizaciones con un clic**, firmadas. El motor web se actualiza solo.
 - **Bloqueador de anuncios** con las listas EasyList, EasyPrivacy y EasyList Spanish, unas 140.000 reglas que se actualizan solas. Se apaga del todo o en un sitio, desde el candado. Con clic derecho, «Ocultar este elemento» saca lo que moleste.
 - **Traducción de páginas en tu equipo**, con los modelos de Firefox y 37 idiomas. Cada idioma se descarga una vez, unos 25 MB. El texto no se envía a nadie, salvo que elijas «Abrir en Google Traductor».
@@ -90,6 +95,9 @@ Borrá `~/.local/share/bandyt-app`, `~/.local/bin/bandyt` y `~/.local/share/appl
 - **Traducción:** es automática y puede equivocarse. Mientras traduce usa unos 650 MB, que se liberan a los 30 segundos. Entre dos idiomas que no son inglés pasa por el inglés y pierde algo de calidad.
 - **Sincronización:** el teléfono y la PC tienen que estar en la misma red, con Bandyt abierto en los dos. No pasa historial ni contraseñas. Se probó con el código de la app de Android contra Bandyt, todavía no con un teléfono real.
 - **Importar:** se probó con perfiles de prueba, no con cada versión de cada navegador.
+- **Comparar pestañas:** de cada página entran unos 2.000 a 7.000 caracteres, los que mejor responden a la pregunta. Con páginas muy largas puede quedar algo afuera.
+- **Quickzap en el teléfono:** necesita la PC prendida, con Bandyt abierto y en la misma red. Desde el teléfono no busca en la web.
+- **Ceder recursos:** bajar la prioridad usa systemd, que tienen Pop!_OS, Ubuntu, Fedora y la mayoría. Sin él, todo lo demás funciona igual.
 - **Voz del modo lectura:** es la del sistema. En Linux usa `speech-dispatcher` o `espeak-ng`, que suenan robóticas.
 - **Motor:** es Chromium 140 con correcciones de seguridad posteriores, la base que usa Qt. En páginas muy cargadas de código, un Chromium más nuevo es más rápido: está medido en [Rendimiento](docs/RENDIMIENTO.md).
 - **Video protegido:** no se probó con cada servicio, y la calidad puede quedar limitada.

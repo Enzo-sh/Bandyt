@@ -90,6 +90,11 @@ PageShell {
                     Label { text: "Mostrar las pestañas de esta PC en el teléfono" }
                     Label { text: "Las de ventanas privadas no se comparten nunca"; color: Theme.textSoft; font.pixelSize: Theme.fontS } }
                 Toggle { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: "Compartir pestañas"; checked: Settings.syncTabs; onToggled: Settings.syncTabs = checked } }
+            Item { width: parent.width; height: 56; visible: Sync.devices.length > 0 && Assistant.available
+                Column { anchors.verticalCenter: parent.verticalCenter; spacing: 3
+                    Label { text: "Usar Quickzap de esta PC desde el teléfono" }
+                    Label { text: "Con cada pregunta, el modelo se carga en esta PC aunque estés en otra cosa"; color: Theme.textSoft; font.pixelSize: Theme.fontS } }
+                Toggle { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: "Quickzap desde el teléfono"; checked: Settings.phoneAssistant; onToggled: Settings.phoneAssistant = checked } }
             Label { visible: Sync.devices.length > 0; width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 4; lineHeight: 1.3; color: Theme.textDim; font.pixelSize: Theme.fontS
                 text: "Se sincroniza cuando abrís Bandyt en el teléfono y los dos están en la misma red. Va directo de un equipo al otro, cifrado. Para mandar una página: clic derecho, “Enviar a”." }
         }

@@ -14,7 +14,19 @@ Item {
     property alias messages: conversation
 
     function ask(text) {
-        if (!text.trim() || conversation.busy) return
+        if (!text.trim() || conversation.busy || gathering) return
+        if (offerPage && !chosen.length && asksForTabs(text)) picked = near(natural())
+        if (offerPage && chosen.length) {
+            const ids = chosen
+            gathering = true
+            return browser.readTabs(ids, pages => {
+                gathering = false
+                if (!pages.length) return browser.toast("No se pudo leer el texto de esas pestañas")
+                if (pages.length < ids.length) browser.toast(pages.length + " de " + ids.length + " pestañas tenían texto para leer")
+                conversation.askPages(text, pages)
+                input.text = ""
+            })
+        }
         const web = browser ? browser.web : null
         if (offerPage && usePage && web) {
             const title = browser.content.title
@@ -22,6 +34,31 @@ Item {
         } else conversation.ask(text)
         input.text = ""
     }
+    // ---- Varias pestañas a la vez ----
+    readonly property int most: 8
+    property var picked: []       // ids elegidos; siguen elegidos para repreguntar
+    property bool gathering: false
+    readonly property var chosen: { if (!browser) return []; browser.tabs.count; const open = browser.webTabs(); return picked.filter(id => open.indexOf(id) >= 0) }
+    function asksForTabs(text) {
+        if (browser.webTabs().length < 2) return false
+        return /\b(pesta[nñ]as|lo que tengo abierto|todo lo (que est[aá] )?abierto|open tabs)\b/i.test(text)
+            || /\bcompar\S*\s+(est[oa]s|los|las|entre|todos|todas)\b/i.test(text)
+            || /\b(est[oa]s|cu[aá]l de (los|las)) (dos|tres|cuatro|cinco|seis|\d)\b/i.test(text)
+    }
+    // Si la actual está en un grupo, «estas» son las del grupo.
+    function natural() {
+        const t = browser.tabs, group = t.get(t.currentId, "groupId"), all = browser.webTabs()
+        const same = group ? all.filter(id => t.get(id, "groupId") === group) : []
+        return same.length > 1 ? same : all
+    }
+    // Si hay demasiadas, las vecinas de la actual.
+    function near(ids) {
+        if (ids.length <= most) return ids
+        const at = Math.max(0, ids.indexOf(browser.tabs.currentId))
+        const from = Math.max(0, Math.min(ids.length - most, at - Math.floor(most / 2)))
+        return ids.slice(from, from + most)
+    }
+    function askAbout(ids, text) { picked = near(ids); if (text) ask(text); else focusInput() }
     function focusInput() { input.forceActiveFocus() }
     function openWeb() { Assistant.webOpen = true; browser.openTab(Assistant.address) }
 
@@ -127,9 +164,9 @@ Item {
                         implicitHeight: 26
                         width: Math.min(implicitWidth, tools.width)
                         clip: true
-                        iconName: modelData.kind === "fact" ? "check" : modelData.kind === "web" ? "" : "book"
-                        text: modelData.kind === "web" ? (index + 1) + "  " + Urls.prettyHost(modelData.url) : modelData.title.length > 34 ? modelData.title.slice(0, 33) + "…" : modelData.title
-                        onClicked: /^https?:/.test(modelData.url || "") ? chat.browser.openTab(modelData.url) : chat.browser.openInternal("bandyt:memoria")
+                        iconName: modelData.kind === "fact" ? "check" : modelData.kind === "web" || modelData.kind === "tab" ? "" : "book"
+                        text: modelData.kind === "web" ? (index + 1) + "  " + Urls.prettyHost(modelData.url) : (modelData.kind === "tab" ? (index + 1) + "  " : "") + modelData.title.length > 34 ? modelData.title.slice(0, 33) + "…" : modelData.title
+                        onClicked: /^https?:/.test(modelData.url || "") ? chat.browser.showUrl(modelData.url) : chat.browser.openInternal("bandyt:memoria")
                     }
                 }
             }
@@ -163,14 +200,49 @@ Item {
             PushButton { visible: Assistant.download < 0; text: "Reintentar"; onClicked: Assistant.state === Assistant.Failed ? Assistant.start() : Assistant.refresh() }
         }
         Column {
-            visible: !chat.blocked && chat.offerPage && chat.usePage
+            visible: !chat.blocked && chat.offerPage && (chat.usePage || chat.chosen.length > 0)
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 6
             Repeater {
-                model: ["Resumí esta página", "¿Cuáles son los puntos clave?", "Explicalo en palabras simples"]
+                model: chat.chosen.length > 1 ? ["Compará estas pestañas", "Resumí cada una", "¿Cuál me conviene y por qué?"]
+                    : ["Resumí esta página", "¿Cuáles son los puntos clave?", "Explicalo en palabras simples"].concat(chat.browser && chat.browser.tabs.count > 1 && chat.browser.webTabs().length > 1 ? ["Resumí lo que tengo abierto"] : [])
                 PushButton { required property string modelData; anchors.horizontalCenter: parent.horizontalCenter; text: modelData; onClicked: chat.ask(modelData) }
             }
         }
+    }
+    Panel {
+        id: picker
+        property var rows: []
+        parent: composer
+        panelWidth: Math.min(330, chat.width)
+        y: -height - 6
+        function openHere() {
+            const t = chat.browser.tabs
+            rows = chat.browser.webTabs().map(id => ({ id: id, title: t.get(id, "title"), icon: t.get(id, "icon"), host: Urls.prettyHost(t.get(id, "url")) }))
+            open()
+        }
+        function flip(id) { const now = chat.chosen; now.indexOf(id) >= 0 ? chat.picked = now.filter(x => x !== id) : now.length < chat.most ? chat.picked = now.concat([id]) : chat.browser.toast("Hasta " + chat.most + " pestañas por pregunta") }
+        Label { leftPadding: 10; height: 30; text: "Pestañas para Quickzap"; color: Theme.textSoft; font.pixelSize: Theme.fontS }
+        Repeater {
+            model: picker.rows
+            Item {
+                id: option
+                required property var modelData
+                readonly property bool on: chat.chosen.indexOf(modelData.id) >= 0
+                width: parent ? parent.width : 0; height: 34
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: modelData.title
+                Accessible.checked: on
+                Rectangle { anchors.fill: parent; radius: Theme.radiusS; color: over.hovered ? Theme.hover : "transparent" }
+                HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: picker.flip(option.modelData.id) }
+                Rectangle { x: 10; width: 16; height: 16; radius: 5; anchors.verticalCenter: parent.verticalCenter; color: option.on ? Theme.accent : "transparent"; border { width: option.on ? 0 : 1; color: Theme.textDim }
+                    Icon { visible: option.on; name: "check"; size: 12; anchors.centerIn: parent; color: Theme.accentText } }
+                Favicon { x: 36; anchors.verticalCenter: parent.verticalCenter; source: option.modelData.icon; label: option.modelData.host }
+                Label { x: 62; width: parent.width - 70; height: parent.height; text: option.modelData.title || option.modelData.host }
+            }
+        }
+        Label { visible: picker.rows.length === 0; leftPadding: 10; height: 34; text: "No hay páginas abiertas"; color: Theme.textDim }
     }
     Row { // siempre a la vista, también con la conversación empezada
         id: notice
@@ -219,12 +291,14 @@ Item {
         }
         Row {
             visible: chat.offerPage
-            enabled: !!chat.browser && !!chat.browser.web
+            enabled: !!chat.browser && (!!chat.browser.web || chat.chosen.length > 0 || (chat.browser.tabs.count > 1 && chat.browser.webTabs().length > 0))
             opacity: enabled ? 1 : 0.4
             anchors { left: parent.left; leftMargin: 12; bottom: parent.bottom; bottomMargin: 10 }
             spacing: 9
-            Toggle { checked: chat.usePage; text: "Usar esta página"; onToggled: chat.usePage = checked }
-            Label { height: 24; text: "Usar esta página"; color: Theme.textSoft; font.pixelSize: Theme.fontS }
+            Toggle { checked: chat.chosen.length > 0 || chat.usePage; text: "Usar esta página"
+                onToggled: { if (chat.chosen.length) { chat.picked = []; chat.usePage = true } else chat.usePage = checked; checked = Qt.binding(() => chat.chosen.length > 0 || chat.usePage) } }
+            Label { height: 24; text: chat.gathering ? "Leyendo las pestañas…" : chat.chosen.length ? "Usar " + chat.chosen.length + (chat.chosen.length === 1 ? " pestaña" : " pestañas") : "Usar esta página"; color: chat.chosen.length ? Theme.accentInk : Theme.textSoft; font.pixelSize: Theme.fontS }
+            IconButton { id: choose; width: 26; height: 24; iconSize: 16; iconName: "layers"; hint: "Elegir varias pestañas"; onClicked: picker.openHere() }
         }
     }
 }

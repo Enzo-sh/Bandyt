@@ -11,6 +11,7 @@
 #include <QStandardPaths>
 #include <QTcpServer>
 #include <QTextDocument>
+#include <memory>
 #include <utility>
 #ifdef Q_OS_LINUX
 #include <csignal>
@@ -282,6 +283,76 @@ bool Assistant::save(const QUrl &file, const QVariantMap &data)
     return f.open(QIODevice::WriteOnly) && f.write(QJsonDocument(QJsonObject::fromVariantMap(data)).toJson()) > 0 && f.commit();
 }
 
+void Assistant::rest()
+{
+    if (m_state != Ready || m_busy > 0 || !m_used)
+        return;
+    m_used = false;
+    call("POST", "/api/models/unload");
+}
+
+QObject *Assistant::relay(const QJsonObject &question, const Part &part)
+{
+    auto *job = new QObject(this);
+    const auto fail = [job, part](const QString &text) {
+        part({{"type", "error"}, {"message", text}, {"fin", true}});
+        job->deleteLater();
+    };
+    const auto post = [this, job, part, fail, question] {
+        m_used = true;
+        auto r = request("/api/chat");
+        r.setTransferTimeout(0);
+        auto *reply = m_net.post(r, QJsonDocument(question).toJson(QJsonDocument::Compact));
+        setBusy(true);
+        connect(reply, &QNetworkReply::finished, this, [this, reply] { setBusy(false); reply->deleteLater(); });
+        connect(job, &QObject::destroyed, reply, [reply] { if (reply->isRunning()) reply->abort(); });
+        auto buffer = std::make_shared<QByteArray>();
+        const auto drain = [reply, part, buffer] {
+            *buffer += reply->readAll();
+            for (qsizetype end; (end = buffer->indexOf('\n')) >= 0; buffer->remove(0, end + 1))
+                if (const auto o = QJsonDocument::fromJson(buffer->left(end)).object(); !o.isEmpty() && o["type"] != "done")
+                    part(o);
+        };
+        connect(reply, &QNetworkReply::readyRead, job, drain);
+        connect(reply, &QNetworkReply::finished, job, [job, reply, part, buffer, drain, fail] {
+            drain();
+            if (reply->error() != QNetworkReply::NoError)
+                return fail(QJsonDocument::fromJson(*buffer).object()["error"].toString("Se cortó la conexión con Quickzap."));
+            part({{"type", "done"}, {"fin", true}});
+            job->deleteLater();
+        });
+    };
+    // Responde "no se pudo" o arranca, según en qué estado esté.
+    const auto tryNow = [this, fail, post] {
+        switch (m_state) {
+        case Ready: post(); return true;
+        case Off: case Starting: return false;
+        case NoOllama: fail("Falta instalar Ollama en la PC."); return true;
+        case OllamaStopped: fail("Ollama está apagado en la PC."); return true;
+        case NoModel: fail("Falta descargar un modelo en la PC."); return true;
+        case Failed: fail(m_detail); return true;
+        }
+        return true;
+    };
+    if (m_state == Ready) {
+        QTimer::singleShot(0, job, [tryNow] { tryNow(); });
+        return job;
+    }
+    // Encender pasa por varios estados: se escucha hasta uno definitivo.
+    auto *wait = new QObject(job);
+    connect(this, &Assistant::stateChanged, wait, [wait, tryNow, settled = false]() mutable {
+        if (settled || !tryNow())
+            return;
+        settled = true;
+        wait->deleteLater();
+    });
+    // Si ya se sabía que algo falta, el estado puede no cambiar y nadie avisa.
+    if (m_state != Off && m_state != Failed && m_state != Starting)
+        QTimer::singleShot(2500, wait, [tryNow] { tryNow(); });
+    start();
+    return job;
+}
+
 AssistantChat::AssistantChat(QObject *parent) : QAbstractListModel(parent)
 {
     // Se repinta unas ocho veces por segundo, no con cada palabra que llega.
@@ -351,6 +422,14 @@ void AssistantChat::ask(const QString &question, const QString &title, const QSt
         s_assistant->start();
 }
 
+void AssistantChat::askPages(const QString &question, const QVariantList &pages)
+{
+    if (question.trimmed().isEmpty() || busy())
+        return;
+    m_pages = QJsonArray::fromVariantList(pages);
+    ask(question);
+}
+
 void AssistantChat::search(const QString &query, const QVariantList &results)
 {
     clear();
@@ -367,6 +446,8 @@ void AssistantChat::send()
     if (!m_page.isEmpty())
         body["page"] = m_page;
     m_page = {};
+    if (!m_pages.isEmpty())
+        body["pages"] = std::exchange(m_pages, {});
     const bool searching = std::exchange(m_searching, false);
     if (searching)
         body = {{"query", m_queued}, {"results", m_results}};
@@ -382,6 +463,7 @@ void AssistantChat::send()
     auto r = s_assistant->request(searching ? "/api/search" : "/api/chat");
     m_reply = s_assistant->net()->post(r, QJsonDocument(body).toJson(QJsonDocument::Compact));
     s_assistant->setBusy(true);
+    s_assistant->markUsed();
     connect(m_reply, &QNetworkReply::readyRead, this, &AssistantChat::consume);
     connect(m_reply, &QNetworkReply::finished, this, [this, asked] {
         consume();
