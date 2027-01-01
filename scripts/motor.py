@@ -18,7 +18,8 @@ Solo usa la biblioteca estándar de Python, curl, gpgv y dpkg-deb.
 """
 import hashlib, json, lzma, os, platform, re, shutil, struct, subprocess, sys, tarfile, tempfile, time
 
-BASE = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'bandyt-app')
+# Ruta real: se compara con la del motor en uso, y la carpeta personal puede ser un enlace.
+BASE = os.path.join(os.path.realpath(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share')), 'bandyt-app')
 MOTORES = os.path.join(BASE, 'motores')
 ACTUAL = os.path.join(BASE, 'motor')           # enlace al motor en uso
 ESTADO = os.path.join(BASE, 'motor.json')
