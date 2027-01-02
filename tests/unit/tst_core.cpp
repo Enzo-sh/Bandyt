@@ -768,7 +768,7 @@ private slots:
         // Los dos accesos que se instalan declaran lo mismo que el programa.
         for (const char *path : {"/scripts/instalar.sh", "/instaladores/linux/bandyt.desktop"}) {
             QFile f(QFileInfo(__FILE__).absolutePath() + "/../.." + path);
-            QVERIFY(f.open(QIODevice::ReadOnly));
+            QVERIFY(f.open(QIODevice::ReadOnly | QIODevice::Text));
             QVERIFY2(f.readAll().contains(("MimeType=" + DefaultApps::allTypes().join(';') + ";\n").toUtf8()), path);
         }
     }
