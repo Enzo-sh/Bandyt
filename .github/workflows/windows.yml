@@ -29,3 +29,34 @@ jobs:
           python -m pip install -q pillow
           python tests/e2e/en_windows.py salida\Bandyt-windows.exe
         shell: pwsh
+
+  # Deja el instalador ya probado en un borrador de la versión. No publica nada: eso se hace a mano,
+  # después de sumar los archivos firmados. Es el único trabajo que puede escribir en el repositorio.
+  borrador:
+    needs: windows
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: Bandyt-windows }
+      - name: Borrador
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^project(Bandyt VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt); etiqueta="v$version"
+          [ -n "$version" ]
+          echo "borrador $version  sha256 $(sha256sum Bandyt-windows.exe | cut -d' ' -f1)"
+          if estado=$(gh release view "$etiqueta" --json isDraft,assets --jq '"\(.isDraft) \([.assets[].name] | index("version.json") != null)"' 2>/dev/null); then
+            case "$estado" in
+              "true false") gh release upload "$etiqueta" Bandyt-windows.exe --clobber
+                            gh release edit "$etiqueta" --draft --target "$GITHUB_SHA" --notes-file instaladores/notas.md ;;
+              *) echo "La $version ya está publicada o tiene los archivos firmados: no se toca."; exit 0 ;;
+            esac
+          else
+            gh release create "$etiqueta" Bandyt-windows.exe --draft --target "$GITHUB_SHA" --title "Bandyt $version" --notes-file instaladores/notas.md
+          fi
+          echo "borrador listo"
