@@ -119,7 +119,7 @@ abstract class BrowserActivity : Activity() {
         build()
         if (!isPrivate && prefs.restoreTabs) restore()
         val asked = target(intent)
-        if (asked != null && saved == null) open(asked)
+        if (asked != null && saved == null) { open(asked); tab?.outside = fromOutside(intent) }
         else if (tabs.isEmpty()) open("")
         else show(index.coerceIn(0, tabs.size - 1))
         offerCrashReport()
@@ -132,12 +132,20 @@ abstract class BrowserActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         linkFrom(intent)
-        target(intent)?.let { closePanels(); open(it) }
+        target(intent)?.let { closePanels(); open(it); tab?.outside = fromOutside(intent) }
     }
 
+    private fun fromOutside(i: Intent?) = !isPrivate && (i?.action == Intent.ACTION_VIEW || i?.action == Intent.ACTION_PROCESS_TEXT)
+
     private fun target(i: Intent?): String? {
+        if (i?.action == Intent.ACTION_VIEW && i.data?.scheme == "content") {
+            val file = Opened.address(this, i.data!!, i.type)
+            if (file == null) toast("Bandyt no sabe abrir ese archivo")
+            return file
+        }
         val text = when (i?.action) {
             Intent.ACTION_VIEW -> i.dataString
+            Intent.ACTION_PROCESS_TEXT -> i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
             Intent.ACTION_WEB_SEARCH -> i.getStringExtra("query")
             Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)?.let { t -> Regex("https?://\\S+").find(t)?.value ?: t }
             else -> i?.getStringExtra(OPEN)
@@ -159,7 +167,7 @@ abstract class BrowserActivity : Activity() {
     }
 
     // ---------- Sincronizar con la PC ----------
-    private fun openTabs() = tabs.filter { it.url.startsWith("http") }.map { Entry(it.url, it.title) }
+    private fun openTabs() = tabs.filter { it.url.startsWith("http") && !Address.isLocalFile(it.url) }.map { Entry(it.url, it.title) }
 
     private fun sync(force: Boolean) {
         if (isPrivate) return
@@ -255,8 +263,8 @@ abstract class BrowserActivity : Activity() {
     private fun save() {
         if (isPrivate) return
         val list = JSONArray()
-        tabs.forEach { list.put(JSONObject().put("url", it.url).put("title", it.title).put("desktop", it.desktop)) }
-        try { session().writeText(JSONObject().put("index", index).put("tabs", list).toString()) } catch (ignored: java.io.IOException) {}
+        tabs.filter { !Address.isLocalFile(it.url) }.forEach { list.put(JSONObject().put("url", it.url).put("title", it.title).put("desktop", it.desktop)) }
+        try { session().writeText(JSONObject().put("index", index - tabs.take(maxOf(index, 0)).count { Address.isLocalFile(it.url) }).put("tabs", list).toString()) } catch (ignored: java.io.IOException) {}
     }
 
     private fun restore() = try {
@@ -716,6 +724,7 @@ abstract class BrowserActivity : Activity() {
             return true
         }
         if (w != null && w.canGoBack()) { w.goBack(); return true }
+        if (t.outside) { close(t); moveTaskToBack(true); return true }
         if (!t.isStart) { if (tabs.size > 1) close(t) else goHome(); return true }
         return false
     }
@@ -796,6 +805,7 @@ abstract class BrowserActivity : Activity() {
         }
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+            Opened.answer(this@BrowserActivity, request.url.toString())?.let { return it }
             if (!blocking || request.isForMainFrame || filter.excepted(t.pageHost, exceptions) || !filter.blocks(request, t.pageHost)) return null
             t.blocked.incrementAndGet()
             return filter.empty()
@@ -835,7 +845,7 @@ abstract class BrowserActivity : Activity() {
             t.url = url
             t.pageHost = Address.host(url)
             if (t === tab) showAddress()
-            if (!isPrivate && !isReload && prefs.rememberHistory && t.problem == null && url.startsWith("http")) store.visit(url, view.title?.takeIf { it != url } ?: "")
+            if (!isPrivate && !isReload && prefs.rememberHistory && !Address.isLocalFile(t.url) && t.problem == null && url.startsWith("http")) store.visit(url, view.title?.takeIf { it != url } ?: "")
         }
 
         private fun fail(p: Problem) {
@@ -901,7 +911,7 @@ abstract class BrowserActivity : Activity() {
         override fun onProgressChanged(view: WebView, value: Int) { t.progress = value; if (t === tab) showAddress() }
         override fun onReceivedTitle(view: WebView, title: String) {
             t.title = title
-            if (!isPrivate && prefs.rememberHistory && t.problem == null && t.url.startsWith("http") && view.url == t.url) store.visit(t.url, title)
+            if (!isPrivate && prefs.rememberHistory && !Address.isLocalFile(t.url) && t.problem == null && t.url.startsWith("http") && view.url == t.url) store.visit(t.url, title)
         }
         override fun onReceivedIcon(view: WebView, icon: Bitmap) { t.icon = icon }
 

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Bandyt VERSION 1.9.1 LANGUAGES CXX)
+project(Bandyt VERSION 2.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -45,6 +45,7 @@ target_link_libraries(bandyt_core PUBLIC Qt6::Core Qt6::Qml Qt6::Network Qt6::Sq
 
 # Sistema operativo.
 qt_add_library(bandyt_platform STATIC
+    src/platform/DefaultApps.cpp src/platform/DefaultApps.h
     src/platform/ProcessStats.cpp src/platform/ProcessStats.h
     src/platform/Background.cpp src/platform/Background.h
     src/platform/SystemIntegration.cpp src/platform/SystemIntegration.h

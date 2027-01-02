@@ -136,6 +136,7 @@ Item {
             }
         }
 
+        Timer { interval: 110; running: mouse.containsMouse && !tab.current; onTriggered: if (tab.asleep) tab.browser.warmTab(tab.tabId) } // una vez por visita del puntero
         Item {
             id: iconBox
             width: 16; height: 16

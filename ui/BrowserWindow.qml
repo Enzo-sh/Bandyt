@@ -27,6 +27,7 @@ Window {
     readonly property url currentUrl: web && web.failure ? web.failure.url : content ? content.url : ""
     readonly property bool onInternal: content ? content.internal : true
 
+    property bool settled: false // las pestañas iniciales ya están puestas
     property bool pageFullscreen: false
     property int visibilityBefore: Window.Windowed
     property string hoveredLink
@@ -60,6 +61,7 @@ Window {
         if (!o.background && isInternal(url) && String(url) === "bandyt:inicio") Qt.callLater(focusAddress)
         return id
     }
+    function warmTab(id) { const c = contents[id]; if (c && Settings.preloadLinks) c.warm() }
     function startTab(id) { const c = contents[id]; if (c) c.start() }
     function isInternal(url) { return String(url).startsWith("bandyt:") }
     // Quickzap: la pregunta viaja por propiedad y no queda en la sesión ni en el historial.

@@ -17,18 +17,20 @@ QtObject {
         windows = windows.concat([w]) // asignar y no push(): así se enteran los avisos que dependen de la lista
         return w
     }
+    // Primero sale el pedido de la página y después se dibuja la ventana: la respuesta llega mientras tanto.
+    function present(w) { w.settled = true; Qt.callLater(() => w.show()) }
     function openPrivate(urls) {
         const w = openWindow({ isPrivate: true })
         if (urls && urls.length) urls.forEach(u => w.openTab(Urls.resolve(u)))
         else w.openTab("bandyt:inicio")
-        w.show()
+        present(w)
         return w
     }
     function openNormal(urls) {
         const w = openWindow({})
         if (urls && urls.length) urls.forEach(u => w.openTab(Urls.resolve(u)))
         else w.openTab("bandyt:inicio")
-        w.show()
+        present(w)
         return w
     }
     function openSettings(from) { from.openInternal("bandyt:ajustes") }
@@ -69,7 +71,7 @@ QtObject {
         if (Settings.startup === "restore") {
             for (let i = 0; i < Session.savedWindows; ++i) {
                 const w = openWindow({ geometryOffset: i * 28 })
-                if (Session.restore(i, w.tabs) > 0) { w.show(); ++opened }
+                if (Session.restore(i, w.tabs) > 0) { ++opened }
                 else { forget(w); w.discard() }
             }
         }
@@ -78,7 +80,8 @@ QtObject {
             if (launchUrls.length) return openNormal(launchUrls)
             return openNormal(custom ? [custom] : [])
         }
-        if (launchUrls.length) handleLaunch("tab", launchUrls)
+        if (launchUrls.length) launchUrls.forEach(u => lastNormal().openTab(Urls.resolve(u)))
+        windows.slice().forEach(present)
     }
     Component.onCompleted: start()
 }

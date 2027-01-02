@@ -28,6 +28,7 @@ const QVariantMap &Settings::defaults()
         // Búsqueda
         {"searchEngine", "duckduckgo"},
         {"customSearch", ""},
+        {"mailService", "gmail"},       // dónde se escriben los mailto: gmail | outlook | yahoo
         {"assistant", true},            // Quickzap
         {"searchAnswers", "auto"},      // respuesta sobre los resultados: auto, click, off
         // Rendimiento
@@ -41,6 +42,7 @@ const QVariantMap &Settings::defaults()
         {"graphicsMode", "auto"},       // auto | performance | compatible
         {"cacheLimitMb", 150},
         {"smoothScrolling", true},
+        {"preloadLinks", true},         // pedir la página del enlace y despertar la pestaña bajo el puntero
         // Seguridad
         {"safeBrowsing", true},
         {"httpsFirst", true},

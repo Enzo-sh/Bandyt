@@ -9,7 +9,9 @@
 | Congelar pestañas de fondo (20 s) | Dejan de usar CPU, siguen en memoria |
 | Suspender pestañas (10 min, o antes si queda menos del 10 % de RAM) | Se cierra su proceso; al volver se recargan |
 | Un proceso por sitio | Menos procesos repetidos |
-| Carga diferida al restaurar | Solo se carga la pestaña visible |
+| Carga diferida al restaurar | Solo se carga la pestaña visible. Hasta la 1.9 se cargaban también la primera y la última usada, aunque no se vieran |
+| Adelantar enlaces (65 ms de puntero quieto, mismo sitio, hasta 12 por página) | La página llega antes del clic |
+| Despertar la pestaña bajo el puntero (110 ms) | Al hacer clic ya está cargada. No se hace si falta memoria |
 | Bloqueo de anuncios, con unas 140.000 reglas compactas (2,5 MB) | Lo que no se descarga no consume. Unos 5 µs por pedido |
 | Cursor de la barra que deja de parpadear a los pocos segundos | De 4 % a 0 % de procesador en reposo, sin placa de video |
 | Menos reservas de memoria del proceso principal | Unos 27 MB menos recién abierto |
@@ -20,6 +22,20 @@
 | Sin temporizadores en reposo | La interfaz no se redibuja si nada cambia |
 
 No se suspenden pestañas con audio, fijadas (solo se congelan), marcadas como excepción, ni con formularios a medio completar. Tampoco las que el motor informa como ocupadas.
+
+## Adelantos, versión 2.0
+
+Con un servidor de prueba que tarda 0,7 s en contestar, desde el clic hasta ver la página:
+
+| | Sin adelanto | Con el puntero apoyado |
+|---|---|---|
+| Enlace del mismo sitio | 755 ms | 106 ms |
+| Lo mismo en un sitio que no deja agregar guiones | | 107 ms |
+| Pestaña suspendida | 700 ms o más | 107 ms |
+
+La ganancia es el tiempo que el puntero estuvo sobre el enlace antes del clic, hasta cubrir lo que tarda el sitio. Se usan las reglas de especulación de Chromium: probadas contra `<link rel=prefetch>` y `fetch`, son las únicas que sirven cuando el sitio pide no guardar en caché.
+
+Para el inicio también se probó leer la interfaz en otro hilo mientras arranca el motor, y mostrar la ventana después de pedir la página. Las dos empeoraron el resultado y no se usan. Casi la mitad del inicio, unos 125 ms, es Chromium creando sus procesos.
 
 ## Con otro programa adelante, versión 1.8
 

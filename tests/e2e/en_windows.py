@@ -58,6 +58,9 @@ print('Instalar')
 r = subprocess.run([sys.argv[1], '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=escritorio'], timeout=600).returncode
 check('el instalador termina bien', lambda: r == 0 and os.path.exists(EXE), 1)
 check('figura entre los navegadores', lambda: 'Bandyt' in valor(r'Software\RegisteredApplications', 'Bandyt'), 1)
+CAP = r'Software\Clients\StartMenuInternet\Bandyt\Capabilities'
+check('se ofrece para enlaces, correo, PDF e imágenes', lambda: valor(CAP + r'\URLAssociations', 'https') == 'BandytHTML' and valor(CAP + r'\URLAssociations', 'mailto') == 'BandytCorreo' and all(valor(CAP + r'\FileAssociations', e) == 'BandytArchivo' for e in ('.pdf', '.png', '.svg', '.webm')), 1)
+check('y en «Abrir con»', lambda: all(valor(rf'Software\Classes\{e}\OpenWithProgids', p) == '' for e, p in (('.pdf', 'BandytArchivo'), ('.html', 'BandytHTML'))) and EXE in valor(r'Software\Classes\BandytArchivo\shell\open\command'), 1)
 check('y en el menú Inicio', lambda: os.path.exists(os.path.join(os.environ['APPDATA'], r'Microsoft\Windows\Start Menu\Programs\Bandyt.lnk')), 1)
 a = subprocess.run([EXE, '--autoprueba', '--data-dir', os.path.join(os.environ['TEMP'], 'auto')], timeout=120).returncode
 check('el motor web dibuja una página', lambda: a == 0, 1)
@@ -70,6 +73,8 @@ subprocess.Popen([EXE, 'http://localhost:8123/'], env=env)
 check('abre con la página pedida', lambda: 'Página uno' in titulo(), 40); time.sleep(3); u.SetForegroundWindow(ventana()[0]); foto('abierto')
 ir('localhost:8123/dos'); check('se escribe una dirección', lambda: 'Página dos' in titulo())
 subprocess.run([EXE, 'http://localhost:8123/tres'], env=env, timeout=30); check('un enlace de otro programa llega a la misma ventana', lambda: 'Página tres' in titulo())
+svg = os.path.join(os.environ['TEMP'], 'dibujo de prueba.svg'); open(svg, 'w').write('<svg xmlns="http://www.w3.org/2000/svg"><title>Dibujo abierto</title><rect width="90" height="90"/></svg>')
+subprocess.run(valor(r'Software\Classes\BandytArchivo\shell\open\command').replace('%1', svg), env=env, timeout=30); check('un archivo, como lo abre Windows', lambda: 'Dibujo abierto' in titulo() or 'dibujo' in titulo())
 ir('localhost:8123/diario', 3); check('bloquea anuncios', lambda: 'a:no b:no c:no d:si e:no' in titulo() and 'red:no' in titulo(), 12)
 ir('localhost:8123/producto1', 6); check('guarda el texto en el historial', lambda: base("SELECT 1 FROM page_text WHERE page_text MATCH 'aconcagua'"))
 tecla(CTRL, ord('T')); ir('localhost:8123/codecs', 3); print('          códecs:', titulo())

@@ -150,6 +150,7 @@ int main(int argc, char *argv[])
     });
     Wallpaper::setCacheDir(cacheDir);
     SystemIntegration system;
+    system.refreshMenuEntry();
     Speaker speaker;
     PermissionStore permissions(&db, &settings);
     DownloadManager downloads(&db, &settings);

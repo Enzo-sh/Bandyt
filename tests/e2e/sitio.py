@@ -42,6 +42,7 @@ def crx(version, permisos):
     firmado = bytes([0x82, 0xf1, 0x04, 18]) + campo(1, hashlib.sha256(clave).digest()[:16]) # campo 10000
     cab = campo(2, campo(1, clave)) + firmado
     return b'Cr24' + struct.pack('<II', 3, len(cab)) + cab + b.getvalue()
+PEDIDOS = [] # en orden, lo que pidió el navegador de /enlaces y /lento
 class H(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
     def log_message(self, *a): pass
@@ -64,6 +65,17 @@ class H(http.server.BaseHTTPRequestHandler):
             red = 'real' if 'QtWebEngine' in self.headers.get('User-Agent', '') else 'chrome'
             b = f'<title>-</title><script>document.title="red:{red} js:"+(navigator.userAgent.includes("QtWebEngine")?"real":"chrome")</script>'.encode()
             self.send_response(200); self.send_header('Content-Type', 'text/html'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b); return
+        if p == '/pedidos': return self.texto(json.dumps(PEDIDOS).encode())
+        if p == '/enlaces' or p.startswith('/lento/'):
+            PEDIDOS.append(self.path)
+            if p == '/enlaces':
+                filas = ['/lento/a', '/lento/b', '/lento/salir', '/lento/c?borrar=1', 'http://127.0.0.1:8123/lento/otro', '/lento/d']
+                b = ('<title>Enlaces</title><body style="margin:0">' + ''.join(f'<a href="{h}" style="display:block;height:60px">{h}</a>' for h in filas)).encode()
+            else: time.sleep(.7); b = f'<title>Lenta {p[7:]}</title>{p}'.encode()
+            self.send_response(200); self.send_header('Content-Type', 'text/html'); self.send_header('Content-Length', str(len(b)))
+            if 'estricta' in self.path: self.send_header('Content-Security-Policy', "script-src 'self'")
+            if p != '/enlaces': self.send_header('Cache-Control', 'max-age=60' if p.endswith('/d') else 'no-store')
+            self.end_headers(); self.wfile.write(b); return
         if p == '/filtros/anuncios.txt':
             return self.texto(b'! lista de prueba\n||avisos.prueba^\n/publi/aviso.$script,xmlhttprequest\n##.ad-banner\nlocalhost##.propio-aviso\n')
         if p.startswith('/filtros/'): return self.texto(b'! vacia\n')

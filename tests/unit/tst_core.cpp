@@ -9,6 +9,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include "Database.h"
+#include "DefaultApps.h"
 #include "DownloadManager.h"
 #include "HistoryStore.h"
 #include "AdBlocker.h"
@@ -743,6 +744,40 @@ private slots:
         QVERIFY(f.open(QIODevice::WriteOnly));
         QCOMPARE(QFileInfo(DownloadManager::freePath(m_dir.path(), "x.tar.gz")).fileName(), "x (1).tar.gz");
         QCOMPARE(QFileInfo(DownloadManager::freePath(m_dir.path(), "x.tar.gz", {path("x (1).tar.gz")})).fileName(), "x (2).tar.gz");
+    }
+
+    void defaultApps()
+    {
+        const QString app = "bandyt.desktop";
+        // Un archivo nuevo, y uno ajeno con comentarios, otros programas y Bandyt quitado a mano.
+        const QString fresh = DefaultApps::assigned({}, {"application/pdf"}, app);
+        QCOMPARE(fresh, QString("[Default Applications]\napplication/pdf=bandyt.desktop\n\n[Added Associations]\napplication/pdf=bandyt.desktop;\n"));
+        QCOMPARE(DefaultApps::assigned(fresh, {"application/pdf"}, app), fresh);
+        const QString old = "# mio\n[Added Associations]\nimage/png=gimp.desktop;eog.desktop;\n\n[Default Applications]\nimage/png=eog.desktop\ntext/plain=gedit.desktop\n\n"
+                            "[Removed Associations]\nimage/png=bandyt.desktop;otro.desktop;\n";
+        const QString now = DefaultApps::assigned(old, {"image/png", "image/gif"}, app);
+        QCOMPARE(now, QString("# mio\n[Added Associations]\nimage/png=bandyt.desktop;gimp.desktop;eog.desktop;\nimage/gif=bandyt.desktop;\n\n[Default Applications]\nimage/png=bandyt.desktop\n"
+                              "text/plain=gedit.desktop\nimage/gif=bandyt.desktop\n\n[Removed Associations]\nimage/png=otro.desktop;\n"));
+        QCOMPARE(DefaultApps::assignee(now, "image/png"), app);
+        QCOMPARE(DefaultApps::assignee(now, "text/plain"), QString("gedit.desktop"));
+        QVERIFY(DefaultApps::assignee(now, "image/webp").isEmpty());
+        // El acceso del menú: solo cambia la lista de tipos del programa.
+        const QString entry = DefaultApps::refreshedEntry("[Desktop Entry]\nName=Bandyt\nMimeType=text/html;\n\n[Desktop Action a]\nMimeType=no;\n");
+        QVERIFY(entry.contains("application/pdf;") && entry.contains("x-scheme-handler/mailto;") && entry.contains("\nMimeType=no;\n"));
+        QCOMPARE(DefaultApps::refreshedEntry(entry), entry);
+        // Los dos accesos que se instalan declaran lo mismo que el programa.
+        for (const char *path : {"/scripts/instalar.sh", "/instaladores/linux/bandyt.desktop"}) {
+            QFile f(QFileInfo(__FILE__).absolutePath() + "/../.." + path);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            QVERIFY2(f.readAll().contains(("MimeType=" + DefaultApps::allTypes().join(';') + ";\n").toUtf8()), path);
+        }
+    }
+    void mail()
+    {
+        QCOMPARE(UrlTools::mailUrl("mailto:ana@x.com?subject=Hola%20%26%20chau&body=a%0Ab&cc=b@x.com", "gmail").toEncoded(),
+                 QByteArray("https://mail.google.com/mail/?view=cm&fs=1&to=ana%40x.com&cc=b%40x.com&body=a%0Ab&su=Hola%20%26%20chau"));
+        QCOMPARE(UrlTools::mailUrl("MAILTO:?to=a@x.com", "outlook").toEncoded(), QByteArray("https://outlook.live.com/mail/0/deeplink/compose?to=a%40x.com"));
+        QVERIFY(UrlTools::mailUrl("https://x.com", "gmail").isEmpty());
     }
 };
 

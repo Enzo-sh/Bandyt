@@ -45,7 +45,15 @@ Item {
         started = true
     }
     function requestClose() { if (web) web.requestClose(); else browser.tabs.close(tabId) }
-    function applyLife(life) { if (web) web.applyLife(life) }
+    function applyLife(life) { if (web && Date.now() >= warmUntil) web.applyLife(life) }
+    // El puntero se detuvo en su pestaña: se adelanta la carga. Si al final no se la abre, vuelve a suspenderse.
+    property double warmUntil: 0
+    function warm() {
+        if (shown || internal || String(url) === "" || (web && web.lifecycleState !== 2) || Stats.underPressure()) return
+        warmUntil = Date.now() + 15000
+        start()
+        if (web) web.prepare()
+    }
 
     // ---- Quieta: una foto de la página en lugar de la página, mientras otro programa necesita el equipo ----
     property bool still: false
@@ -84,7 +92,9 @@ Item {
     readonly property Component onceLater: Component { Timer { property var run; running: true; onTriggered: { run(); destroy() } } }
     function later(run, ms) { onceLater.createObject(content, { run: run, interval: ms }) }
 
-    onShownChanged: if (shown) start()
+    // Al recuperar la sesión varias pestañas pasan por ser la activa: recién se carga cuando se sabe cuál queda.
+    readonly property bool due: shown && browser.settled
+    onDueChanged: if (due) start()
     onInternalChanged: if (internal) { started = false; browser.tabs.set(tabId, "life", 0); browser.tabs.set(tabId, "pid", 0) }
     // Más tarde: si la pestaña se está insertando, cambiar el modelo ahora le pondría el título a otra.
     onPageChanged: Qt.callLater(name)
@@ -95,7 +105,7 @@ Item {
     Component.onCompleted: {
         browser.contents[tabId] = content
         browser.contentsRevision++
-        if (shown) start()
+        if (due) start()
     }
     Component.onDestruction: if (browser && browser.contents && browser.contents[tabId] === content) {
         delete browser.contents[tabId]

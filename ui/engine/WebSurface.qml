@@ -162,14 +162,18 @@ WebEngineView {
         name: "bandyt-contrasenas", injectionPoint: WebEngineScript.DocumentReady,
         worldId: WebEngineScript.ApplicationWorld, runsOnSubFrames: false,
         sourceUrl: "qrc:/bandyt/scripts/contrasenas.js"
-    }, { // en el acceso a Google, JavaScript también ve la identificación real del motor
+    }].concat(Settings.preloadLinks ? [{
+        name: "bandyt-adelantar", injectionPoint: WebEngineScript.DocumentReady,
+        worldId: WebEngineScript.ApplicationWorld, runsOnSubFrames: false,
+        sourceUrl: "qrc:/bandyt/scripts/adelantar.js"
+    }] : []).concat([{ // en el acceso a Google, JavaScript también ve la identificación real del motor
         name: "bandyt-identidad", injectionPoint: WebEngineScript.DocumentCreation,
         worldId: WebEngineScript.MainWorld, runsOnSubFrames: true,
         sourceCode: "// ==UserScript==\n// @match https://accounts.google.com/*\n// @match https://accounts.youtube.com/*\n// ==/UserScript==\n" +
             "(() => { const real = " + JSON.stringify(Engine.realAgent) + ";" +
             " Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => real, configurable: true });" +
             " Object.defineProperty(Navigator.prototype, 'appVersion', { get: () => real.replace(/^Mozilla\\//, ''), configurable: true }) })()"
-    }]
+    }])
     backgroundColor: "white"
     settings.errorPageEnabled: false
     settings.pluginsEnabled: true
@@ -238,7 +242,19 @@ WebEngineView {
         if (!browser.isPrivate) History.setIcon(url, icon)
     }
     onRecentlyAudibleChanged: on => tabs.set(tabId, "audible", on)
-    onAudioMutedChanged: tabs.set(tabId, "muted", audioMuted)
+    onAudioMutedChanged: if (!early) tabs.set(tabId, "muted", audioMuted)
+    // ---- Cargada porque el puntero está sobre su pestaña: hasta que se la mire, en silencio y sin historial. ----
+    property bool early: false
+    function prepare() {
+        early = true
+        audioMuted = true
+        if (lifecycleState === WebEngineView.LifecycleState.Discarded) lifecycleState = WebEngineView.LifecycleState.Active
+    }
+    onVisibleChanged: if (visible && early) {
+        audioMuted = tabs.get(tabId, "muted") === true
+        early = false
+        if (!loading && !failure) record()
+    }
     onRenderProcessPidChanged: tabs.set(tabId, "pid", renderProcessPid)
     onLifecycleStateChanged: tabs.set(tabId, "life", 1 + lifecycleState)
     onLoadProgressChanged: if (loadProgress >= 40) painted = true
@@ -253,7 +269,7 @@ WebEngineView {
     function remembers() { return !browser.isPrivate && Settings.rememberHistory }
     function record() {
         const bare = String(url).split("#")[0]
-        if (!remembers() || failure || bare === String(recorded)) return
+        if (!remembers() || early || failure || bare === String(recorded)) return
         recorded = bare
         History.addVisit(url, title)
         gleaned = false

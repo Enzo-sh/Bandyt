@@ -29,8 +29,10 @@ public:
     Q_INVOKABLE static QString temporaryPdf();
     // De dónde toma el motor Widevine para Netflix y similares, o vacío si no está.
     Q_INVOKABLE static QString protectedVideo();
-    Q_INVOKABLE bool isDefaultBrowser() const;
-    Q_INVOKABLE bool makeDefaultBrowser();
+    // Grupos de DefaultApps: web, pdf, images, media, mail.
+    Q_INVOKABLE bool isDefault(const QString &group) const;
+    Q_INVOKABLE bool makeDefault(const QString &group);
+    void refreshMenuEntry(); // un rato después de abrir, para no demorar el inicio
     bool canSetDefault() const;
 
 private:

@@ -1,5 +1,6 @@
 #include <QFile>
 #include "SystemIntegration.h"
+#include "DefaultApps.h"
 #include <QClipboard>
 #include <QDesktopServices>
 #include <QDir>
@@ -149,29 +150,26 @@ bool SystemIntegration::canSetDefault() const
 #ifdef Q_OS_WIN
     return true;
 #else
-    return !QStandardPaths::findExecutable("xdg-settings").isEmpty()
-        && !QStandardPaths::locate(QStandardPaths::ApplicationsLocation, "bandyt.desktop").isEmpty();
+    return !QStandardPaths::locate(QStandardPaths::ApplicationsLocation, "bandyt.desktop").isEmpty();
 #endif
 }
 
-bool SystemIntegration::isDefaultBrowser() const
+bool SystemIntegration::isDefault(const QString &group) const { return DefaultApps::isDefault(group); }
+
+bool SystemIntegration::makeDefault(const QString &group)
 {
 #ifdef Q_OS_WIN
+    Q_UNUSED(group) // Windows exige que lo elija el usuario: se abre la pantalla de Bandyt
+    QDesktopServices::openUrl(QUrl("ms-settings:defaultapps?registeredAppUser=Bandyt"));
     return false;
 #else
-    QProcess p;
-    p.start("xdg-settings", {"get", "default-web-browser"});
-    return p.waitForFinished(2000) && p.readAllStandardOutput().trimmed() == "bandyt.desktop";
+    return DefaultApps::makeDefault(group);
 #endif
 }
 
-bool SystemIntegration::makeDefaultBrowser()
+void SystemIntegration::refreshMenuEntry()
 {
-#ifdef Q_OS_WIN
-    return QDesktopServices::openUrl(QUrl("ms-settings:defaultapps")); // Windows exige que lo elija el usuario
-#else
-    return QProcess::execute("xdg-settings", {"set", "default-web-browser", "bandyt.desktop"}) == 0 && isDefaultBrowser();
-#endif
+    QTimer::singleShot(8000, this, [] { DefaultApps::refreshMenuEntry(); });
 }
 
 bool SystemIntegration::removeExport(const QUrl &file)

@@ -151,6 +151,7 @@ Rectangle {
         Option { label: "Modo gráfico"; note: "Automático usa el máximo si hay una placa dedicada"; enabled: Settings.hardwareAcceleration; opacity: enabled ? 1 : 0.4; DropDown { width: 170; options: [{ value: "auto", text: "Automático" }, { value: "performance", text: "Máximo rendimiento" }, { value: "compatible", text: "Compatible" }]; value: Settings.graphicsMode; onPicked: v => { Settings.graphicsMode = v; page.needsRestart = true } } }
         Heading { text: "Páginas" }
         Option { readonly property string from: System.protectedVideo(); height: 70; label: "Netflix, Disney+ y similares"; note: from ? "Disponible: se usa el Widevine de " + from + ". Puede limitar la calidad" : "Falta Widevine. Instalá Google Chrome, o activá el contenido con DRM en Firefox, y volvé a abrir Bandyt" }
+        Check { key: "preloadLinks"; label: "Adelantar lo que estás por abrir"; note: "Al apoyar el puntero, pide la página de un enlace del mismo sitio y despierta la pestaña suspendida" }
         Check { key: "smoothScrolling"; label: "Desplazamiento suave" }
         Option { label: "Caché en disco"; DropDown { width: 150; options: [{ value: 50, text: "50 MB" }, { value: 150, text: "150 MB" }, { value: 500, text: "500 MB" }, { value: 1000, text: "1 GB" }]; value: Settings.cacheLimitMb; onPicked: v => Settings.cacheLimitMb = v } }
         Item { width: 1; height: 16 }
@@ -301,7 +302,6 @@ Rectangle {
     Component { id: about; Column {
         id: info
         spacing: 4
-        property bool isDefault: System.isDefaultBrowser()
         Row { spacing: 18; bottomPadding: 18
             Image { source: "qrc:/bandyt/logo/app-icon.svg"; width: 84; height: 84; sourceSize: Qt.size(168, 168) }
             Column { spacing: 7; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -9
@@ -315,8 +315,33 @@ Rectangle {
         Check { visible: Updater.supported; height: visible ? 70 : 0; key: "autoUpdate"; label: "Buscar versiones nuevas"; note: "Una vez por día. El motor se actualiza solo; Bandyt, cuando vos lo pedís. " + Updater.status }
         Item { visible: Updater.supported; width: parent.width; height: visible ? 50 : 0
             PushButton { y: 8; text: Updater.busy ? "Buscando…" : "Buscar actualizaciones"; iconName: "reload"; enabled: !Updater.busy && !Updater.ready; onClicked: Updater.check() } }
-        Option { visible: System.canSetDefault; height: visible ? 56 : 0; label: "Navegador predeterminado"; note: info.isDefault ? "Bandyt abre los enlaces de este equipo" : "Los enlaces de otros programas se abren con otro navegador"
-            PushButton { visible: !info.isDefault; text: "Usar Bandyt"; onClicked: { info.isDefault = System.makeDefaultBrowser(); if (info.isDefault) page.browser.toast("Bandyt es tu navegador predeterminado") } } }
+        Column { // qué abre Bandyt cuando lo pide otro programa
+            id: defaults
+            width: parent.width
+            visible: System.canSetDefault
+            property int looked: 0
+            readonly property bool windows: Qt.platform.os === "windows"
+            readonly property var kinds: [["web", "Páginas y enlaces", "HTML y enlaces de otros programas"], ["pdf", "Documentos PDF", ""], ["images", "Imágenes", "PNG, JPG, GIF, WebP, AVIF y SVG"], ["media", "Audio y video web", "WebM, OGG y FLAC"], ["mail", "Direcciones de correo", "Abre un mensaje nuevo en tu correo web"]]
+            function take(list) {
+                if (windows) { System.makeDefault("web"); return page.browser.toast("Elegí Bandyt en la ventana de Windows") }
+                const failed = list.filter(k => !System.makeDefault(k))
+                looked++
+                page.browser.toast(failed.length ? "El sistema no aceptó el cambio" : list.length > 1 ? "Bandyt abre todo lo que sabe abrir" : "Bandyt quedó como predeterminado")
+            }
+            Connections { target: page.browser; function onActiveChanged() { if (page.browser.active) defaults.looked++ } }
+            Option { label: "Bandyt como predeterminado"; note: defaults.windows ? "Windows pide que lo elijas vos, tipo por tipo" : "Para todo, o elegí para qué"
+                PushButton { text: defaults.windows ? "Abrir en Windows" : "Usar para todo"; primary: true
+                    visible: { defaults.looked; return defaults.kinds.some(k => !System.isDefault(k[0])) }
+                    onClicked: defaults.take(defaults.kinds.map(k => k[0])) } }
+            Repeater { model: defaults.kinds
+                Option { id: kind; required property var modelData; label: modelData[1]; note: modelData[2]
+                    readonly property bool mine: { defaults.looked; return System.isDefault(modelData[0]) }
+                    Row {
+                        Label { visible: kind.mine; text: "Lo abre Bandyt"; color: Theme.textSoft }
+                        PushButton { visible: !kind.mine && !defaults.windows; text: "Usar Bandyt"; onClicked: defaults.take([kind.modelData[0]]) } } } }
+            Option { label: "Correo web"; note: "Dónde se escribe al tocar una dirección de correo"
+                DropDown { width: 150; options: [{ value: "gmail", text: "Gmail" }, { value: "outlook", text: "Outlook" }, { value: "yahoo", text: "Yahoo" }]; value: Settings.mailService; onPicked: v => Settings.mailService = v } }
+        }
         Option { label: "Volver a los ajustes originales"; note: "No borra marcadores, historial ni permisos"; PushButton { text: "Restablecer"; danger: true; onClicked: reset.open() } }
         Card { id: reset; title: "¿Restablecer los ajustes?"; message: "Se pierden el tema, el buscador, la página de inicio y el resto de tus preferencias."; acceptText: "Restablecer"; dangerous: true; onAccepted: { Settings.resetAll(); page.browser.toast("Ajustes restablecidos") } }
     } }

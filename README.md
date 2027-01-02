@@ -8,6 +8,7 @@ Navegador web liviano para Linux, Windows y Android, con una IA local que aprend
 - **Sin anuncios:** los bloquea en la red y en la página, con excepciones y reglas propias.
 - **Privado:** bloquea rastreadores, usa HTTPS primero, traduce páginas en tu equipo y no envía estadísticas.
 - **Con Quickzap:** compara tus pestañas, responde sobre la página y tus búsquedas, y también contesta en el teléfono, con un modelo que corre en tu PC.
+- **Se adelanta:** al apoyar el puntero en un enlace del mismo sitio o en una pestaña suspendida, la página ya viene en camino.
 - **Encuentra lo que leíste:** el historial busca por lo que decía la página, no solo por el título.
 
 > **En desarrollo.** Puede tener errores. Quickzap puede cometer varios: verificá lo importante.
@@ -35,6 +36,7 @@ En Linux, la primera vez descarga el motor web, unos 250 MB. Después, Bandyt av
 | Ventanas privadas | Sí | Sí | Sí, desde Android 9 |
 | Historial que busca dentro de las páginas | Sí | Sí | No |
 | Grupos, pestañas al costado y vista dividida | Sí | Sí | No |
+| Programa predeterminado | Enlaces, HTML, PDF, imágenes, audio y video web, correo | Lo mismo; Windows pide elegirlo en su Configuración | Enlaces, HTML e imágenes |
 | Extensiones de Chrome | Sí | Sí | No |
 | Guardar contraseñas | Sí, cifradas | Sí, cifradas | Las completa el gestor del teléfono |
 | Videos en H.264, los más comunes | Sí | No: solo VP9 y AV1, que usa YouTube | Sí |
@@ -46,6 +48,8 @@ En Linux, la primera vez descarga el motor web, unos 250 MB. Después, Bandyt av
 - **Historial por contenido.** Guarda en tu equipo el texto de las páginas que mirás unos segundos, hasta 6.000. Nunca en ventanas privadas ni en páginas con contraseña o tarjeta. Se apaga del todo, o por sitio desde el candado.
 - **Anuncios.** Usa EasyList, EasyPrivacy y EasyList Spanish, unas 140.000 reglas que se actualizan solas. Se apaga del todo o en un sitio, desde el candado. Con clic derecho, «Ocultar este elemento» saca lo que moleste.
 - **Traducción.** Usa los modelos de Firefox. Cada idioma se descarga una vez, unos 25 MB. El texto no se envía a nadie, salvo que elijas «Abrir en Google Traductor».
+- **Bandyt como predeterminado.** En Ajustes, Acerca de Bandyt: para todo o eligiendo para qué. Las direcciones de correo abren un mensaje nuevo en Gmail, Outlook o Yahoo.
+- **Adelantar páginas.** Con el puntero quieto sobre un enlace del mismo sitio, pide esa página. No toca los de cerrar sesión, comprar, borrar o descargar, ni los que llevan datos en la dirección. Se apaga en Ajustes, Rendimiento.
 - **Importar** marcadores e historial de Chrome, Chromium, Edge, Brave, Vivaldi, Opera y Firefox, en `bandyt:marcadores`. Las contraseñas entran por el archivo CSV que exporta el otro navegador; Bandyt ofrece borrarlo al terminar.
 - **PC y teléfono.** Se vinculan con un código QR en `bandyt:dispositivos`. Va directo de un equipo al otro, cifrado y sin servidores.
 - **Pestañas.** Grupos con color (Ctrl+Mayús+G), al costado de la ventana o plegadas a iconos, y dos páginas juntas (Ctrl+Mayús+S).
@@ -59,6 +63,7 @@ En Linux, la primera vez descarga el motor web, unos 250 MB. Después, Bandyt av
 - **Ser más rápido que Chromium dentro de las páginas.** El motor es Chromium 140, con correcciones de seguridad posteriores, y un Chromium más nuevo calcula más rápido.
 - **Ahorrar mucha memoria mientras usás muchas páginas pesadas.** Ahí pesan las páginas, y el total queda igual que en Chromium. La diferencia aparece con pocas pestañas o cuando usás otro programa.
 - **Avisarte desde una página en pausa.** WhatsApp Web y otros pueden no notificar mientras usás otro programa. Se evita con «No suspender este sitio», en el candado.
+- **Adelantar enlaces a otros sitios.** Les avisaría que pasaste por ahí. Con esos, la conexión empieza recién al apretar.
 - **Bloquear todos los anuncios.** Los que vienen mezclados con el contenido pueden pasar. No se admiten las reglas que modifican el código de la página.
 - **Sincronizar por internet.** El teléfono y la PC tienen que estar en la misma red, con Bandyt abierto en los dos. Tampoco pasan el historial ni las contraseñas.
 - **Usar Quickzap en el teléfono sin la PC.** Además, desde el teléfono no busca en la web.
@@ -71,13 +76,13 @@ En Linux, la primera vez descarga el motor web, unos 250 MB. Después, Bandyt av
 
 ### Qué está probado y qué no
 
-En Windows, cada cambio se instala y se usa de forma automática en un Windows Server 2022 de GitHub: navegar, bloquear anuncios, Quickzap, maximizar, actualizar y desinstalar. **Falta que alguien lo use en una PC con Windows 10 u 11.** El resto de las funciones usa el mismo código que en Linux, pero no se probó ahí.
+En Windows, cada cambio se instala y se usa de forma automática en un Windows Server 2022 de GitHub: navegar, bloquear anuncios, Quickzap, abrir enlaces y archivos de otros programas, maximizar, actualizar y desinstalar. **Falta que alguien lo use en una PC con Windows 10 u 11.** El resto de las funciones usa el mismo código que en Linux, pero no se probó ahí.
 
-Sin probar: Quickzap con un teléfono real (se probó el código de la app contra Bandyt), la pausa con un juego real o durante una llamada, la aceleración con una placa de video, la importación con cada versión de cada navegador y cada servicio de video protegido.
+Sin probar: enviar un correo desde Gmail, Outlook o Yahoo al tocar una dirección, los archivos y las pestañas personalizadas en un teléfono real, Quickzap con un teléfono real (se probó el código de la app contra Bandyt), la pausa con un juego real o durante una llamada, la aceleración con una placa de video, la importación con cada versión de cada navegador y cada servicio de video protegido.
 
 ## Mediciones
 
-Versión 1.9 contra Chromium 159, en la misma máquina: Linux, 2 núcleos, sin placa de video, con páginas de prueba. Memoria propia de cada navegador.
+Memoria y procesador de la versión 1.9, y adelantos de la 2.0, contra Chromium 159, en la misma máquina: Linux, 2 núcleos, sin placa de video, con páginas de prueba. Memoria propia de cada navegador.
 
 | Situación | Bandyt | Chromium |
 |---|---|---|
@@ -86,6 +91,8 @@ Versión 1.9 contra Chromium 159, en la misma máquina: Linux, 2 núcleos, sin p
 | 8 pestañas pesadas, en uso | **834 MB, 41 % de un núcleo** | 977 MB, 47 % |
 | 4 pesadas, usando otro programa que exige el equipo | **260 MB, 0 % de procesador** | 643 MB, 43 % de un núcleo |
 | Crear y medir 8.000 elementos en una página | 216 ms | **147 ms** |
+| Abrir un enlace con el puntero apoyado, en un servidor que tarda 0,7 s | **0,1 s** | sin medir |
+| Volver a una pestaña suspendida, mismo servidor | **0,1 s** (antes 0,7 s) | sin medir |
 
 Contando también las bibliotecas compartidas, con 8 pestañas pesadas los dos usan lo mismo: 983 MB y 984 MB. El detalle y cómo se midió están en [Rendimiento](docs/RENDIMIENTO.md).
 

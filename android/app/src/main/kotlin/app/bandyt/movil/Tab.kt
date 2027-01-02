@@ -13,6 +13,8 @@ class Tab(var url: String = "", var title: String = "") {
     var lastUsed = 0L
     var progress = 100
     var desktop = false
+    /** La pidió otra aplicación: al volver atrás se cierra y se vuelve a ella. */
+    var outside = false
     var problem: Problem? = null
     /** Dominio que se está probando por https en lugar de http. */
     var upgrading = ""

@@ -11,6 +11,7 @@ La base es la de Chromium: cada página corre en un proceso aislado, sin acceso 
 | Traducción | En el equipo. Solo sale si elegís abrir la página en Google Traductor | Cuando la pedís |
 | Descargas riesgosas | Los programas quedan con otra extensión hasta que los confirmes | Sí |
 | Direcciones que imitan a otras | Si mezclan alfabetos se muestran en su forma técnica (`xn--`) | Siempre |
+| Adelantar enlaces | Solo del mismo sitio, que ya sabe que estás ahí. Recibe el pedido aunque no hagas clic | Sí, se puede apagar |
 | DNS cifrado | Quad9, Cloudflare o Google | No: cambia quién ve tus consultas |
 | Permisos | Se pregunta siempre; se revisan en Ajustes | Sí |
 

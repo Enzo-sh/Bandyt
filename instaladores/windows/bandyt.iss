@@ -60,6 +60,57 @@ Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\URLA
 Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\URLAssociations"; ValueType: string; ValueName: "https"; ValueData: "BandytHTML"
 Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".html"; ValueData: "BandytHTML"
 Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".htm"; ValueData: "BandytHTML"
+; El resto de lo que abre: también aparece en «Abrir con».
+Root: HKCU; Subkey: "Software\Classes\BandytArchivo"; ValueType: string; ValueData: "Archivo de Bandyt"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\BandytArchivo\DefaultIcon"; ValueType: string; ValueData: "{app}\Bandyt.exe,0"
+Root: HKCU; Subkey: "Software\Classes\BandytArchivo\shell\open\command"; ValueType: string; ValueData: """{app}\Bandyt.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\BandytCorreo"; ValueType: string; ValueData: "Mensaje de correo"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\BandytCorreo"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\BandytCorreo\DefaultIcon"; ValueType: string; ValueData: "{app}\Bandyt.exe,0"
+Root: HKCU; Subkey: "Software\Classes\BandytCorreo\shell\open\command"; ValueType: string; ValueData: """{app}\Bandyt.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\URLAssociations"; ValueType: string; ValueName: "mailto"; ValueData: "BandytCorreo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".shtml"; ValueData: "BandytHTML"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xht"; ValueData: "BandytHTML"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xhtml"; ValueData: "BandytHTML"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdf"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".svg"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".webp"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".avif"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".png"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpg"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpeg"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".gif"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".webm"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ogg"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ogv"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".oga"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".flac"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mht"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mhtml"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xml"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\Bandyt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".json"; ValueData: "BandytArchivo"
+Root: HKCU; Subkey: "Software\Classes\.html\OpenWithProgids"; ValueType: string; ValueName: "BandytHTML"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.htm\OpenWithProgids"; ValueType: string; ValueName: "BandytHTML"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.shtml\OpenWithProgids"; ValueType: string; ValueName: "BandytHTML"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.xht\OpenWithProgids"; ValueType: string; ValueName: "BandytHTML"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.xhtml\OpenWithProgids"; ValueType: string; ValueName: "BandytHTML"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.svg\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.webp\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.avif\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.png\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.jpg\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.jpeg\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.gif\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.webm\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.ogg\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.ogv\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.oga\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.flac\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.mht\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.mhtml\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.xml\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.json\OpenWithProgids"; ValueType: string; ValueName: "BandytArchivo"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Bandyt"; ValueData: "Software\Clients\StartMenuInternet\Bandyt\Capabilities"; Flags: uninsdeletevalue
 
 [Run]

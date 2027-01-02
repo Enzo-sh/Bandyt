@@ -48,7 +48,12 @@ object Address {
         return (if (authority.startsWith("[")) authority.substringBefore(']') + "]" else authority.substringBefore(':')).lowercase()
     }
 
-    fun pretty(url: String) = host(url).removePrefix("www.").removePrefix("m.").ifEmpty { url }
+    // Archivos abiertos desde otra aplicación (Opened.kt). «.invalid» no existe en internet, por norma.
+    private const val LOCAL = ".archivo.invalid"
+    fun localFile(id: String, name: String) = "https://$id$LOCAL/" + URLEncoder.encode(safeName(name), "UTF-8").replace("+", "%20")
+    fun isLocalFile(url: String) = url.startsWith("https://") && host(url).endsWith(LOCAL)
+
+    fun pretty(url: String) = if (isLocalFile(url)) decode(url.substringAfter("://").substringAfter('/').substringBefore('?').substringBefore('#')) else host(url).removePrefix("www.").removePrefix("m.").ifEmpty { url }
 
     /** Red local o el propio teléfono: no se les exige HTTPS. */
     fun isLocal(host: String): Boolean {

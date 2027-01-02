@@ -13,6 +13,8 @@ public:
     explicit UrlTools(Settings *settings, QObject *parent = nullptr) : QObject(parent), m_settings(settings) {}
 
     // Devuelve una dirección si el texto parece una; si no, una búsqueda.
+    // Un mailto: como mensaje nuevo en un correo web.
+    static QUrl mailUrl(const QString &mailto, const QString &service);
     Q_INVOKABLE QUrl resolve(const QString &text) const;
     // Vacío si el texto no es una dirección.
     Q_INVOKABLE static QUrl asAddress(const QString &text);

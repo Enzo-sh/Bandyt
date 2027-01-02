@@ -72,7 +72,7 @@ StartupNotify=true
 StartupWMClass=bandyt
 Categories=Network;WebBrowser;
 Keywords=internet;web;navegador;browser;
-MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;application/xhtml+xml;application/pdf;image/png;image/jpeg;image/gif;image/webp;image/avif;image/svg+xml;video/webm;video/ogg;audio/webm;audio/ogg;audio/flac;x-scheme-handler/mailto;text/xml;application/xml;application/json;application/rss+xml;multipart/related;application/x-mimearchive;
 Actions=ventana;privada;
 
 [Desktop Action ventana]

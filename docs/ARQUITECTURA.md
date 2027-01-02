@@ -20,7 +20,7 @@ ui/            Interfaz (QML)
 src/app/       Arranque, instancia única, iconos
 src/engine/    Perfiles, permisos, descargas, extensiones, anuncios, traducción y sitios peligrosos
 src/assistant/ Quickzap: encendido, conversación, correcciones y descarga del modelo
-src/platform/  Segundo plano, voz, fondo translúcido, memoria y CPU, placa de video, llavero, actualizador
+src/platform/  Programa predeterminado, segundo plano, voz, fondo translúcido, memoria y CPU, placa de video, llavero, actualizador
 src/sync/      Vínculo y sincronización con el teléfono, código QR
 src/core/      Pestañas y grupos, importación, sesión, historial, marcadores, contraseñas, ajustes, direcciones
 scripts/       Instalación en Linux, armado del motor y actualizador de Windows
@@ -35,7 +35,7 @@ instaladores/  Paquete .deb e instalador de Windows
 - **Páginas internas nativas.** Inicio, historial, ajustes y las demás (`bandyt:`) son QML: no abren un proceso.
 - **El motor se crea tarde.** Una pestaña restaurada guarda solo título y dirección hasta que se la mira.
 - **Una base SQLite** para historial, marcadores, descargas y permisos; un INI para ajustes; un JSON atómico para la sesión, que se guarda como mucho 1,5 s después de cada cambio.
-- **Una sola instancia por perfil.** Abrir un enlace desde otro programa se lo pasa a la ventana existente.
+- **Una sola instancia por perfil.** Abrir un enlace desde otro programa se lo pasa a la ventana existente, por un canal en `XDG_RUNTIME_DIR`.
 - **Ventanas privadas** con un perfil en memoria que se destruye al cerrar la última. No heredan permisos guardados.
 - **Permisos.** Se pregunta siempre, y las decisiones se ven y se cambian en Ajustes. Por defecto nada queda concedido.
 - **Extensiones.** El motor las instala siempre en una carpeta nueva y las carga apagadas en cada inicio. Bandyt les pone la clave del autor, que fija su identificador, las actualiza en su misma carpeta y recuerda cuáles apagaste.
@@ -60,6 +60,8 @@ instaladores/  Paquete .deb e instalador de Windows
 - **Anuncios sin observador.** `pagina.js` no usa `MutationObserver`: con él, el motor anota cada elemento que se agrega. Compara el tamaño de la página cada tanto, y al desplazarse o hacer clic.
 - **El `.deb` no trae el motor.** Lo baja cada usuario la primera vez (`primera_vez.py`), y desde ahí Bandyt se actualiza sin contraseña de administrador. El paquete agrega el menú y el permiso de AppArmor.
 - **Windows.** El instalador trae todo: Qt con su motor, las bibliotecas del compilador y un Python propio, aislado, para Quickzap y el actualizador (`scripts/windows.py`). Se compila, se instala y se prueba en cada cambio con `.github/workflows/windows.yml`. La clave de las contraseñas la protege Windows (DPAPI).
+- **Programa predeterminado.** En Linux, `DefaultApps` escribe `mimeapps.list` y, si existe, la lista propia del escritorio (`cosmic-mimeapps.list`), sin tocar lo ajeno. El acceso del menú declara los tipos; quien actualiza desde una versión vieja lo recibe corregido al abrir Bandyt. En Windows se registra cada tipo y elige el usuario. En Android, además, un servicio mínimo de pestañas personalizadas (`TabsService`): sin él, muchas aplicaciones no consideran navegador a Bandyt.
+- **Adelantos.** `adelantar.js` corre aislado de la página. Solo actúa con eventos reales del puntero y en el mismo sitio. Una pestaña despertada así queda en silencio y fuera del historial hasta que se la mira.
 - **Errores propios.** Conexión, certificado y caída de una página tienen su pantalla, con salida segura por defecto.
 
 ## Compilar y probar
@@ -70,4 +72,6 @@ cmake --build obra
 ctest --test-dir obra
 ```
 
-Pruebas de interfaz (X11, con `xdotool`): `tests/e2e/prueba.py`, `tests/e2e/funciones.py`, `tests/e2e/memoria.py`, `tests/e2e/buscador.py`, `tests/e2e/novedades.py`, `tests/e2e/anuncios.py`, `tests/e2e/traduccion.py`, `tests/e2e/en_windows.py` (en Windows), `tests/e2e/organizar.py`, `tests/e2e/fondo.py` (con `yieldMode=always`), `tests/e2e/sincronizar.py` (necesita compilar `android/pruebas/Telefono.kt`) y `tests/e2e/estabilidad.py`; el sitio de prueba es `tests/e2e/sitio.py`.
+El actualizador de Linux se prueba con `python3 tests/scripts/prueba_actualizador.py`.
+
+Pruebas de interfaz (X11, con `xdotool`): `tests/e2e/prueba.py`, `tests/e2e/funciones.py`, `tests/e2e/memoria.py`, `tests/e2e/buscador.py`, `tests/e2e/novedades.py`, `tests/e2e/anuncios.py`, `tests/e2e/traduccion.py`, `tests/e2e/en_windows.py` (en Windows), `tests/e2e/organizar.py`, `tests/e2e/adelantar.py`, `tests/e2e/fondo.py` (con `yieldMode=always`), `tests/e2e/sincronizar.py` (necesita compilar `android/pruebas/Telefono.kt`) y `tests/e2e/estabilidad.py`; el sitio de prueba es `tests/e2e/sitio.py`.

@@ -99,8 +99,35 @@ QUrl UrlTools::asAddress(const QString &input)
     return {};
 }
 
+QUrl UrlTools::mailUrl(const QString &mailto, const QString &service)
+{
+    const QUrl from(mailto.trimmed());
+    if (from.scheme() != "mailto")
+        return {};
+    const QUrlQuery asked(from);
+    QHash<QString, QString> field;
+    for (const auto &[name, value] : asked.queryItems(QUrl::FullyDecoded))
+        if (!field.contains(name.toLower()))
+            field[name.toLower()] = value;
+    QStringList to{from.path(QUrl::FullyDecoded)};
+    to << field.value("to");
+    to.removeAll(QString());
+    const bool gmail = service != "outlook" && service != "yahoo";
+    const auto enc = [](const QString &s) { return QUrl::toPercentEncoding(s); };
+    QByteArray out = gmail ? "https://mail.google.com/mail/?view=cm&fs=1" : service == "yahoo" ? "https://compose.mail.yahoo.com/?" : "https://outlook.live.com/mail/0/deeplink/compose?";
+    out += (gmail ? "&to=" : "to=") + enc(to.join(','));
+    for (const char *k : {"cc", "bcc", "body"})
+        if (!field.value(k).isEmpty())
+            out += QByteArray("&") + k + '=' + enc(field.value(k));
+    if (!field.value("subject").isEmpty())
+        out += (gmail ? "&su=" : "&subject=") + enc(field.value("subject"));
+    return QUrl::fromEncoded(out);
+}
+
 QUrl UrlTools::resolve(const QString &text) const
 {
+    if (text.trimmed().startsWith("mailto:", Qt::CaseInsensitive))
+        return mailUrl(text, m_settings->get("mailService").toString());
     const QUrl address = asAddress(text);
     if (!address.isEmpty())
         return address;
